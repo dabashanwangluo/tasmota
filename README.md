@@ -1,203 +1,208 @@
-![Tasmota logo](/tools/logo/TASMOTA_FullLogo_Vector.svg#gh-light-mode-only)![Tasmota logo](/tools/logo/TASMOTA_FullLogo_Vector_White.svg#gh-dark-mode-only)
+![Tasmota 标志](/tools/logo/TASMOTA_FullLogo_Vector.svg#gh-light-mode-only)![Tasmota 标志](/tools/logo/TASMOTA_FullLogo_Vector_White.svg#gh-dark-mode-only)
 
-Alternative firmware for [ESP8266](https://en.wikipedia.org/wiki/ESP8266) and [ESP32](https://en.wikipedia.org/wiki/ESP32) based devices with **easy configuration using webUI, OTA updates, automation using timers or rules, expandability and entirely local control over MQTT, HTTP, Serial or KNX**.
-_Written for PlatformIO._
+Tasmota 是一款适用于 [ESP8266](https://en.wikipedia.org/wiki/ESP8266) 和 [ESP32](https://en.wikipedia.org/wiki/ESP32) 设备的开源固件。你可以**通过网页配置设备、在线升级固件（OTA）、用定时器或规则实现自动化，并按需扩展功能**。通过 **MQTT、HTTP、串口或 KNX**，你可以在本地完成所有控制操作。
+_本项目使用 PlatformIO 构建。_
 
-[![GitHub version](https://img.shields.io/github/release/arendst/Tasmota.svg)](http://ota.tasmota.com/tasmota/release)
-[![GitHub download](https://img.shields.io/github/downloads/arendst/Tasmota/total.svg)](https://github.com/arendst/Tasmota/releases/latest)
-[![License](https://img.shields.io/github/license/arendst/Tasmota.svg)](LICENSE.txt)
+[![GitHub 发布版本](https://img.shields.io/github/release/arendst/Tasmota.svg)](http://ota.tasmota.com/tasmota/release)
+[![GitHub 下载量](https://img.shields.io/github/downloads/arendst/Tasmota/total.svg)](https://github.com/arendst/Tasmota/releases/latest)
+[![许可证](https://img.shields.io/github/license/arendst/Tasmota.svg)](LICENSE.txt)
 [![Discord](https://img.shields.io/discord/479389167382691863.svg?logo=discord&logoColor=white&color=5865F2&label=Discord)](https://discord.gg/Ks2Kzd4)
 
 <hr></hr>
 
-**In light of current events we like to support the people behind _PlatformIO Project_, especially Ivan Kravets, and wish them the strength to help stop the war. See [platformio-is-ukrainian-project-please-help-us-stop-the-war](https://community.platformio.org/t/platformio-is-ukrainian-project-please-help-us-stop-the-war/26330) for what you can do.**
+**Tasmota 团队声援 _PlatformIO_ 项目的开发者，尤其是 Ivan Kravets，愿他们在推动停战的努力中获得力量。你可以阅读 [PlatformIO 团队的呼吁](https://community.platformio.org/t/platformio-is-ukrainian-project-please-help-us-stop-the-war/26330)，了解如何提供帮助。**
 
 <hr></hr>
 
-## Why Tasmota?
+## 为什么选择 Tasmota？
 
-Tasmota is open-source firmware born for the **ESP8266**/**ESP8285**, now covering the whole ESP32 family: **ESP32**, **ESP32-S2**, **ESP32-S3**, **ESP32-C2**, **ESP32-C3**, **ESP32-C5**, **ESP32-C6**, **ESP32-C61**, **ESP32-P4**, with PSRAM and USB/CDC support where available.
+Tasmota 最初为 **ESP8266** 和 **ESP8285** 开发，现已支持 ESP32 全系列，包括 **ESP32**、**ESP32-S2**、**ESP32-S3**、**ESP32-C2**、**ESP32-C3**、**ESP32-C5**、**ESP32-C6**、**ESP32-C61** 和 **ESP32-P4**。在具备相应硬件的设备上，还可使用 PSRAM 和 USB/CDC。
 
-It talks MQTT (v3.1.1 or v5) to your own broker or a cloud one over TLS ([AWS IoT Core](https://tasmota.github.io/docs/AWS-IoT/) and [Azure IoT Hub](https://tasmota.github.io/docs/Azure-IoT-Hub/)), or runs entirely standalone with no server at all — your choice.
+你可以使用 MQTT（v3.1.1 或 v5）连接自建的消息代理，也可以通过 TLS 连接 [AWS IoT Core](https://tasmota.github.io/docs/AWS-IoT/) 或 [Azure IoT Hub](https://tasmota.github.io/docs/Azure-IoT-Hub/) 等云服务。设备也能独立运行，无需服务器。
 
-Here's a tour of what it can do:
+下表列出了 Tasmota 的主要功能及相关文档。
 
-| Area | What you get |
+| 功能类别 | 功能说明 |
 |---|---|
-| **Smart home integrations** | Plugs into [Home Assistant](https://tasmota.github.io/docs/Home-Assistant/), [Domoticz](https://tasmota.github.io/docs/Domoticz/), [openHAB](https://tasmota.github.io/docs/openHAB/), [Node-RED](https://tasmota.github.io/docs/NodeRed/), [KNX](https://tasmota.github.io/docs/KNX/) and more via [MQTT](https://tasmota.github.io/docs/MQTT/), local or cloud ([AWS IoT Core](https://tasmota.github.io/docs/AWS-IoT/) and [Azure IoT Hub](https://tasmota.github.io/docs/Azure-IoT-Hub/)). See [Smart Home Integrations](https://tasmota.github.io/docs/Integrations/). |
-| **Matter protocol** | Runs natively on ESP32, no MQTT, hub or companion app required. Pairs directly with Apple Home, Google Home, Amazon Alexa and Home Assistant. An ESP32 can also bridge your existing ESP8266 devices into Matter. See [Matter](https://tasmota.github.io/docs/Matter/). |
-| **Sensors & peripherals** | 150+ supported sensors and peripherals over I²C, SPI, 1-Wire and analog, most auto-detected once wired: temperature/humidity ([DHT11](https://tasmota.github.io/docs/DHT11/)/DHT22, [DS18x20](https://tasmota.github.io/docs/DS18x20/), [BME280](https://tasmota.github.io/docs/BME280/), [SHT30](https://tasmota.github.io/docs/SHT30/)), CO2 ([MH-Z19](https://tasmota.github.io/docs/MH-Z19B/), [SCD4x](https://tasmota.github.io/docs/SCD4x/)), air quality/dust (PMS5003, SPS30), energy monitoring (INA219, Eastron SDM), motion (PIR, mmWave radar), light ([BH1750](https://tasmota.github.io/docs/BH1750/)), and many more. See [Peripherals](https://tasmota.github.io/docs/Peripherals/) and the [device database](https://templates.blakadder.com/). |
-| **Home appliances** | Drives [shutters and blinds](https://tasmota.github.io/docs/Blinds-and-Shutters/) (pulse, stepper or servo motors), [thermostat](https://tasmota.github.io/docs/Thermostat/) control for heating/cooling, and reads [smart meter interfaces](https://tasmota.github.io/docs/Smart-Meter-Interface/) (SML, OBIS, Modbus meters) for energy and utility data. |
-| **Lights** | Dims, color-temperature-tunes or full-color controls [light bulbs and strips](https://tasmota.github.io/docs/Lights/): single-channel dimmers, CT, RGB, RGBW and RGBCW, plus addressable LED strips (WS2812, SK6812...). |
-| **Protocol bridging** | Speaks [Infrared](https://tasmota.github.io/docs/Tasmota-IR/) (send & receive), [RF](https://tasmota.github.io/docs/RF-Protocol/), [DALI](https://tasmota.github.io/docs/DALI/), [Modbus](https://tasmota.github.io/docs/Modbus-Bridge/), RS-485, [OpenTherm](https://tasmota.github.io/docs/OpenTherm/), [TWAI](https://tasmota.github.io/docs/TWAI/)/CAN, [LoRa/LoRaWan](https://tasmota.github.io/docs/LoRa-and-LoRaWan-Bridge/), [HDMI-CEC](https://tasmota.github.io/docs/HDMI_CEC/), [Telegram](https://tasmota.github.io/docs/Telegram/) and SMTP email, plus a generic Arduino MCU bridge. |
-| **Zigbee & Bluetooth** | Turns an ESP32 into a [Zigbee](https://tasmota.github.io/docs/Zigbee/) coordinator or a [BLE gateway](https://tasmota.github.io/docs/Bluetooth/) (including BTHome), bridging devices without a separate hub. |
-| **Displays & touch UI** | Drives [character, graphic and e-paper displays](https://tasmota.github.io/docs/Displays/), and on ESP32 renders rich, animated touchscreen UIs with [LVGL](https://tasmota.github.io/docs/LVGL/) — resistive or capacitive touch, SPI panels. [HASPmota](https://tasmota.github.io/docs/HASPmota/) builds full UIs from simple JSON templates, no LVGL or Berry code needed. |
-| **Automation & scripting** | [Rules](https://tasmota.github.io/docs/Rules/) and [Timers](https://tasmota.github.io/docs/Timers/) handle on-device automation; the [Berry](https://tasmota.github.io/docs/Berry/) scripting language gives full programmatic control — it's also what powers LVGL, HASPmota and the animation engine. |
-| **Networking** | Wired Ethernet, [IPv6](https://tasmota.github.io/docs/IPv6/), [Wi-Fi range extender](https://tasmota.github.io/docs/Range-Extender/) mode, a built-in [WireGuard VPN](https://tasmota.github.io/docs/Wireguard/) client for secure remote access, and [TasMesh](https://github.com/arendst/Tasmota/blob/development/info/xdrv_57_tasmesh.md) for encrypted ESP-NOW mesh links to battery-powered nodes. |
-| **LED animation** | A dedicated DSL-based engine animates addressable LED strips (WS2812, SK6812...) with effects like pulse, breathe, comet and twinkle. Design and preview animations in the [online browser emulator](https://tasmota.github.io/docs/Tasmota-Berry-emulator/index.html) before flashing. |
-| **Audio** | [I2S audio](https://tasmota.github.io/docs/I2S-Audio_ESP32/) support adds microphone input and speaker/DAC output, including MP3/AAC/OPUS streaming. |
-| **And more** | [TuyaMCU](https://tasmota.github.io/docs/TuyaMCU/) support for Tuya Wi-Fi/MCU devices, [Shelly Gen2 emulation](https://tasmota.github.io/docs/Shelly-Emulation/), [deep](https://tasmota.github.io/docs/DeepSleep/)/[dynamic](https://tasmota.github.io/docs/Dynamic-Sleep/) sleep for battery devices, [Device Groups](https://tasmota.github.io/docs/Device-Groups/) for keeping devices in sync, [ArtNet DMX](https://tasmota.github.io/docs/ArtNet/), [TensorFlow Lite](https://tasmota.github.io/docs/TFL/) and [ULP coprocessor](https://tasmota.github.io/docs/ULP/) scripting on ESP32, a [file system](https://tasmota.github.io/docs/UFS/) with optional SD card storage. |
+| **智能家居集成** | 可接入 [Home Assistant](https://tasmota.github.io/docs/Home-Assistant/)、[Domoticz](https://tasmota.github.io/docs/Domoticz/)、[openHAB](https://tasmota.github.io/docs/openHAB/)、[Node-RED](https://tasmota.github.io/docs/NodeRed/)、[KNX](https://tasmota.github.io/docs/KNX/) 等平台，支持通过 [MQTT](https://tasmota.github.io/docs/MQTT/) 在本地或云端集成，云服务包括 [AWS IoT Core](https://tasmota.github.io/docs/AWS-IoT/) 和 [Azure IoT Hub](https://tasmota.github.io/docs/Azure-IoT-Hub/)。详见[智能家居集成](https://tasmota.github.io/docs/Integrations/)。 |
+| **Matter 协议** | ESP32 原生支持 Matter，无需 MQTT、集线器或配套应用，即可直接与 Apple Home、Google Home、Amazon Alexa 和 Home Assistant 配对。ESP32 还能将现有的 ESP8266 设备桥接到 Matter 网络。详见 [Matter](https://tasmota.github.io/docs/Matter/)。 |
+| **传感器与外设** | 通过 I²C、SPI、1-Wire 和模拟接口支持 150 多种传感器与外设，大多数接线后即可自动识别。可测量温湿度（[DHT11](https://tasmota.github.io/docs/DHT11/)/DHT22、[DS18x20](https://tasmota.github.io/docs/DS18x20/)、[BME280](https://tasmota.github.io/docs/BME280/)、[SHT30](https://tasmota.github.io/docs/SHT30/)）、CO₂ 浓度（[MH-Z19](https://tasmota.github.io/docs/MH-Z19B/)、[SCD4x](https://tasmota.github.io/docs/SCD4x/)）、空气质量和粉尘浓度（PMS5003、SPS30），还能监测能耗（INA219、Eastron SDM）、检测运动（PIR 传感器、毫米波雷达）和测量光照度（[BH1750](https://tasmota.github.io/docs/BH1750/)）等。详见[外设文档](https://tasmota.github.io/docs/Peripherals/)和[设备数据库](https://templates.blakadder.com/)。 |
+| **家用设备** | 可用脉冲电机、步进电机或伺服电机驱动[卷帘和百叶窗](https://tasmota.github.io/docs/Blinds-and-Shutters/)，通过[温控器](https://tasmota.github.io/docs/Thermostat/)控制供暖和制冷，还可通过[智能仪表接口](https://tasmota.github.io/docs/Smart-Meter-Interface/)读取支持 SML、OBIS 或 Modbus 的仪表，获取能耗和水电气等用量数据。 |
+| **灯光控制** | 可调节[灯泡和灯带](https://tasmota.github.io/docs/Lights/)的亮度、色温和颜色，支持单通道调光器、CT、RGB、RGBW、RGBCW 以及可寻址 LED 灯带（WS2812、SK6812 等）。 |
+| **协议桥接** | 支持[红外](https://tasmota.github.io/docs/Tasmota-IR/)收发、[射频（RF）](https://tasmota.github.io/docs/RF-Protocol/)、[DALI](https://tasmota.github.io/docs/DALI/)、[Modbus](https://tasmota.github.io/docs/Modbus-Bridge/)、RS-485、[OpenTherm](https://tasmota.github.io/docs/OpenTherm/)、[TWAI](https://tasmota.github.io/docs/TWAI/)/CAN、[LoRa/LoRaWAN](https://tasmota.github.io/docs/LoRa-and-LoRaWan-Bridge/)、[HDMI-CEC](https://tasmota.github.io/docs/HDMI_CEC/)、[Telegram](https://tasmota.github.io/docs/Telegram/) 和 SMTP 邮件，还提供通用的 Arduino MCU 桥接功能。 |
+| **Zigbee 与蓝牙** | 可将 ESP32 用作 [Zigbee](https://tasmota.github.io/docs/Zigbee/) 协调器或 [BLE 网关](https://tasmota.github.io/docs/Bluetooth/)（支持 BTHome），无需额外的集线器即可桥接设备。 |
+| **显示屏与触控界面** | 支持[字符屏、图形屏和电子纸屏](https://tasmota.github.io/docs/Displays/)。ESP32 可借助 [LVGL](https://tasmota.github.io/docs/LVGL/) 绘制带动画效果的触控界面，支持电阻式或电容式触控和 SPI 显示面板。[HASPmota](https://tasmota.github.io/docs/HASPmota/) 可通过简单的 JSON 模板构建完整界面，无需编写 LVGL 或 Berry 代码。 |
+| **自动化与脚本** | 通过[规则](https://tasmota.github.io/docs/Rules/)和[定时器](https://tasmota.github.io/docs/Timers/)在设备本地实现自动化。[Berry](https://tasmota.github.io/docs/Berry/) 脚本语言可用于编程控制设备的各项功能，也为 LVGL、HASPmota 和动画引擎提供支持。 |
+| **网络连接** | 支持有线以太网、[IPv6](https://tasmota.github.io/docs/IPv6/) 和 [Wi-Fi 中继](https://tasmota.github.io/docs/Range-Extender/)模式，内置 [WireGuard VPN](https://tasmota.github.io/docs/Wireguard/) 客户端，方便安全地远程访问。通过 [TasMesh](https://github.com/arendst/Tasmota/blob/development/info/xdrv_57_tasmesh.md) 可与电池供电的节点建立加密的 ESP-NOW 网状网络连接。 |
+| **LED 动画** | 动画引擎采用领域专用语言（DSL），可为可寻址 LED 灯带（WS2812、SK6812 等）生成脉冲、呼吸、彗星、闪烁等效果。刷写前可在[在线浏览器模拟器](https://tasmota.github.io/docs/Tasmota-Berry-emulator/index.html)中设计和预览动画。 |
+| **音频** | [I2S 音频](https://tasmota.github.io/docs/I2S-Audio_ESP32/)支持麦克风输入、扬声器或 DAC 输出，以及 MP3/AAC/OPUS 流媒体播放。 |
+| **更多功能** | 通过 [TuyaMCU](https://tasmota.github.io/docs/TuyaMCU/) 支持涂鸦（Tuya）Wi-Fi/MCU 设备，支持 [Shelly Gen2 模拟](https://tasmota.github.io/docs/Shelly-Emulation/)，为电池供电设备提供[深度休眠](https://tasmota.github.io/docs/DeepSleep/)和[动态休眠](https://tasmota.github.io/docs/Dynamic-Sleep/)，通过[设备组](https://tasmota.github.io/docs/Device-Groups/)保持设备同步。还支持 [ArtNet DMX](https://tasmota.github.io/docs/ArtNet/)，可在 ESP32 上使用 [TensorFlow Lite](https://tasmota.github.io/docs/TFL/) 并编写 [ULP 协处理器](https://tasmota.github.io/docs/ULP/)脚本。内置[文件系统](https://tasmota.github.io/docs/UFS/)，可选用 SD 卡存储。 |
 
-Not every feature fits in the precompiled release binaries due to flash size limits — some require [compiling your own build](https://tasmota.github.io/docs/Compile-your-build/). See the full [documentation](https://tasmota.github.io/docs) for details.
+受闪存容量限制，预编译固件无法包含所有功能。部分功能需要[自行编译固件](https://tasmota.github.io/docs/Compile-your-build/)。详情请查阅[完整文档](https://tasmota.github.io/docs)。
 
 <hr></hr>
 
-## Easy install
+## 通过浏览器安装
 
-Easy initial installation of Tasmota can be performed using the [Tasmota WebInstaller](https://tasmota.github.io/install/).
+首次安装时，可以使用 [Tasmota 网页安装工具](https://tasmota.github.io/install/)。
 
-If you like **Tasmota**, give it a star, or fork it and contribute!
+如果你喜欢 **Tasmota**，欢迎为项目点亮星标（Star），或派生仓库（Fork）参与开发。
 
-[![GitHub stars](https://img.shields.io/github/stars/arendst/Tasmota.svg?style=social&label=Star)](https://github.com/arendst/Tasmota/stargazers)
-[![GitHub forks](https://img.shields.io/github/forks/arendst/Tasmota.svg?style=social&label=Fork)](https://github.com/arendst/Tasmota/network)
-[![donate](https://img.shields.io/badge/donate-PayPal-blue.svg)](https://paypal.me/tasmota)
+[![GitHub 星标数](https://img.shields.io/github/stars/arendst/Tasmota.svg?style=social&label=Star)](https://github.com/arendst/Tasmota/stargazers)
+[![GitHub 派生数](https://img.shields.io/github/forks/arendst/Tasmota.svg?style=social&label=Fork)](https://github.com/arendst/Tasmota/network)
+[![捐赠](https://img.shields.io/badge/donate-PayPal-blue.svg)](https://paypal.me/tasmota)
 
-See [RELEASENOTES.md](https://github.com/arendst/Tasmota/blob/master/RELEASENOTES.md) for release information.
+各版本的发布信息见 [RELEASENOTES.md](https://github.com/arendst/Tasmota/blob/master/RELEASENOTES.md)。
 
-Firmware binaries can be downloaded from http://ota.tasmota.com/tasmota/release/ or http://ota.tasmota.com/tasmota32/release/ for ESP32 binaries.
+根据设备的芯片型号，选择 [ESP8266 / ESP8285 稳定版固件](http://ota.tasmota.com/tasmota/release/)或 [ESP32 系列稳定版固件](http://ota.tasmota.com/tasmota32/release/)。
 
-## Development
+## 开发版
 
-[![Dev Version](https://img.shields.io/badge/development%20version-v16.0.x.x-blue.svg)](https://github.com/arendst/Tasmota)
-[![Download Dev](https://img.shields.io/badge/download-development-yellow.svg)](http://ota.tasmota.com/tasmota/)
-[![Tasmota CI](https://github.com/arendst/Tasmota/actions/workflows/build_all_the_things.yml/badge.svg)](https://github.com/arendst/Tasmota/actions/workflows/build_all_the_things.yml)
-[![Build_development](https://github.com/arendst/Tasmota/actions/workflows/Tasmota_build_devel.yml/badge.svg)](https://github.com/arendst/Tasmota/actions/workflows/Tasmota_build_devel.yml)
+[![开发版本](https://img.shields.io/badge/development%20version-v16.0.x.x-blue.svg)](https://github.com/arendst/Tasmota)
+[![下载开发版](https://img.shields.io/badge/download-development-yellow.svg)](http://ota.tasmota.com/tasmota/)
+[![Tasmota 持续集成](https://github.com/arendst/Tasmota/actions/workflows/build_all_the_things.yml/badge.svg)](https://github.com/arendst/Tasmota/actions/workflows/build_all_the_things.yml)
+[![开发版构建状态](https://github.com/arendst/Tasmota/actions/workflows/Tasmota_build_devel.yml/badge.svg)](https://github.com/arendst/Tasmota/actions/workflows/Tasmota_build_devel.yml)
 
-See [CHANGELOG.md](CHANGELOG.md) for detailed change information.
+详细变更记录见 [CHANGELOG.md](CHANGELOG.md)。
 
-Unless your Tasmota powered device exhibits a problem or lacks a feature that you need, leave your device alone - it works so don’t make unnecessary changes! If the release version (i.e., the master branch) exhibits unexpected behaviour for your device and configuration, you should upgrade to the latest development version instead to see if your problem is resolved as some bugs in previous releases or development builds may already have been resolved.
+如果设备运行正常，现有功能也能满足需求，建议保留当前版本。如果上游稳定版（`master` 分支）在你的设备和配置下运行异常，可以试用最新开发版，确认问题是否已经修复。
 
-Every commit made to the development branch, which is compiling successfully, will post new binary files at http://ota.tasmota.com/tasmota/ (this web address can be used for OTA updates too). It is important to note that these binaries are based on the current development codebase. These commits are tested as much as is possible and are typically quite stable. However, it is infeasible to test on the hundreds of different types of devices with all the available configuration options permitted.
+上游项目每次向 `development` 分支提交代码并成功编译后，新的二进制固件都会发布到[开发版下载目录](http://ota.tasmota.com/tasmota/)，该地址也可用于 OTA 升级。这些固件基于当前开发代码构建。项目团队会尽可能充分地测试，开发版通常也比较稳定，但很难覆盖数百种设备及其所有配置组合。
 
-Note that there is a chance, as with any upgrade, that the device may not function as expected. You must always account for the possibility that you may need to flash the device via the serial programming interface if the OTA upgrade fails. Even with the master release, you should always attempt to test the device or a similar prototype before upgrading a device which is in production or is hard to reach. And, as always, make a backup of the device configuration before beginning any firmware update.
+**每次更新固件前，请先备份设备配置。** 升级后设备可能无法按预期工作。如果 OTA 升级失败，可能需要通过串口重新刷写固件，请提前做好准备。对于已投入使用或不便接触的设备，即使要升级到稳定版，也应先在测试设备或类似的样机上验证。
 
-## Disclaimer
+## 免责声明
 
-:warning: **DANGER OF ELECTROCUTION** :warning:
+:warning: **当心触电** :warning:
 
-If your device connects to mains electricity (AC power) there is danger of electrocution if not installed properly. If you don't know how to install it, please call an electrician (***Beware:*** certain countries prohibit installation without a licensed electrician present). Remember: _**SAFETY FIRST**_. It is not worth the risk to yourself, your family and your home if you don't know exactly what you are doing. Never tinker or try to flash a device using the serial programming interface while it is connected to MAINS ELECTRICITY (AC power).
+接入交流市电的设备如果安装不当，可能导致触电。若不熟悉安装方法，请联系专业电工。部分国家要求安装时必须有持证电工在场。**安全第一。** 若没有把握，请勿拿自己、家人和住宅的安全冒险。**设备接通交流市电时，严禁拆装、调试设备或通过串口刷写固件。**
 
-We don't take any responsibility nor liability for using this software nor for the installation or any tips, advice, videos, etc. given by any member of this site or any related site.
+对于使用本软件、安装设备，或采纳本站及相关网站成员提供的提示、建议、视频等内容所产生的后果，项目团队不承担任何责任。
 
-## Note
+## 添加新设备前请先查看模板
 
-Please do not ask to add new devices unless it requires additional code for new features. If the device is not listed as a module, try using [Templates](https://tasmota.github.io/docs/Templates) first. If it is not listed in the [Tasmota Device Templates Repository](http://templates.blakadder.com) create your own [Template](https://tasmota.github.io/docs/Templates#creating-your-template).
+如果模块列表中找不到你的设备，请先尝试使用[设备模板](https://tasmota.github.io/docs/Templates)。如果 [Tasmota 设备模板库](http://templates.blakadder.com) 中也没有适用的模板，可以[自行创建模板](https://tasmota.github.io/docs/Templates#creating-your-template)。只有当设备的新功能需要额外编写代码时，才需要向项目提交新增设备的请求。
 
-## Quick Install
-Download one of the released binaries from http://ota.tasmota.com/tasmota/release/ or http://ota.tasmota.com/tasmota32/release/ and flash it to your hardware [using our installation guide](https://tasmota.github.io/docs/Getting-Started).
+## 下载并刷写固件
 
-## Important User Compilation Information
-If you want to compile Tasmota yourself keep in mind the following:
+从 [ESP8266 / ESP8285 稳定版目录](http://ota.tasmota.com/tasmota/release/) 或 [ESP32 稳定版目录](http://ota.tasmota.com/tasmota32/release/) 下载适合设备的固件，按照[安装指南](https://tasmota.github.io/docs/Getting-Started)刷写到设备中。
 
-- For ESP8285 based devices only Flash Mode **DOUT** is supported. Do not use Flash Mode DIO / QIO / QOUT as it might seem to brick your device.
-- For ESP8285 based devices Tasmota uses a 1M linker script WITHOUT spiffs **1M (no SPIFFS)** for optimal code space.
-- To make compile time changes to Tasmota use the `user_config_override.h` file. It assures keeping your custom settings when you download and compile a new version. You have to make a copy from the provided `user_config_override_sample.h` file and add your setting overrides.
+## 自行编译注意事项
 
-## Configuration Information
+自行编译 Tasmota 时，请注意以下几点。
 
-Please refer to the installation and configuration articles in our [documentation](https://tasmota.github.io/docs).
+- ESP8285 设备仅支持 **DOUT** 闪存模式。请勿选用 DIO、QIO 或 QOUT，否则设备可能无法启动，看起来像是已经变砖。
+- 为了给程序代码留出尽可能多的空间，Tasmota 在 ESP8285 上使用不含 SPIFFS 的 **1M (no SPIFFS)** 链接脚本。
+- 如需自定义编译选项，请将 `user_config_override_sample.h` 复制为 `user_config_override.h`，然后在副本中设置需要覆盖的选项。这样下载并编译新版本时就能保留自定义配置。
 
-## Migration Information
+## 设备配置
 
-See [migration path](https://tasmota.github.io/docs/Upgrading#migration-path) for instructions how to migrate to a major version.
+安装和配置方法请参阅 [Tasmota 文档](https://tasmota.github.io/docs)中的相关章节。
 
-**Do not upgrade from minimal to minimal version. It will most likely fail at some point and will require flashing via serial.** If you do have to use minimal versions, always OTA to a full version of the same release before applying next minimal version.
+## 版本迁移
 
-Pay attention to the following version breaks due to dynamic settings updates:
+跨主版本升级前，请先查阅[版本迁移路径](https://tasmota.github.io/docs/Upgrading#migration-path)。
 
-1. Migrate to **Sonoff-Tasmota 3.9.x**
-2. Migrate to **Sonoff-Tasmota 4.x**
-3. Migrate to **Sonoff-Tasmota 5.14**
-4. Migrate to **Sonoff-Tasmota 6.7.1** (http://ota.tasmota.com/tasmota/release_6.7.1/sonoff.bin) - NOTICE underscore as a dash is not supported in older versions
-5. Migrate to **Tasmota 7.2.0** (http://ota.tasmota.com/tasmota/release-7.2.0/tasmota.bin)
+**请勿从一个精简版（`minimal`）直接升级到另一个精简版。这样连续升级很可能在某一步失败，届时需要通过串口重新刷写。** 如果必须使用精简版，每次刷入下一版本的精简版前，都应先通过 OTA 升级到与当前精简版版本号相同的完整版。
 
---- Major change in parameter storage layout ---
+由于配置数据的更新方式发生过变化，从旧版迁移时请留意以下关键版本，并按迁移路径依次升级。
 
-6. Migrate to **Tasmota 8.5.1** (http://ota.tasmota.com/tasmota/release-8.5.1/tasmota.bin)
+1. 升级到 **Sonoff-Tasmota 3.9.x**
+2. 升级到 **Sonoff-Tasmota 4.x**
+3. 升级到 **Sonoff-Tasmota 5.14**
+4. 升级到 **Sonoff-Tasmota 6.7.1**（[下载固件](http://ota.tasmota.com/tasmota/release_6.7.1/sonoff.bin)）。注意下载路径中使用的是下划线 `_`，旧版不支持连字符 `-`。
+5. 升级到 **Tasmota 7.2.0**（[下载固件](http://ota.tasmota.com/tasmota/release-7.2.0/tasmota.bin)）。
 
---- Major change in internal GPIO function representation ---
+   **此后的版本大幅调整了参数的存储布局。**
 
-7. Migrate to **Tasmota 9.1** (http://ota.tasmota.com/tasmota/release-9.1.0/tasmota.bin.gz)
-8. Upgrade to **latest release** (http://ota.tasmota.com/tasmota/release/tasmota.bin.gz)
+6. 升级到 **Tasmota 8.5.1**（[下载固件](http://ota.tasmota.com/tasmota/release-8.5.1/tasmota.bin)）。
 
-While fallback or downgrading is common practice it was never supported due to Settings additions or changes in newer releases. Starting with release **v9.1.0 Imogen** the internal GPIO function representation has changed in such a way that fallback is only possible to the latest GPIO configuration before installing **v9.1.0**.
+   **此后的版本大幅调整了 GPIO 功能的内部表示方式。**
 
-## Support Information
+7. 升级到 **Tasmota 9.1**（[下载固件](http://ota.tasmota.com/tasmota/release-9.1.0/tasmota.bin.gz)）。
+8. 升级到 **最新稳定版**（[下载固件](http://ota.tasmota.com/tasmota/release/tasmota.bin.gz)）。
+
+虽然回退或降级固件的做法很常见，但由于新版本会新增或修改配置项，项目一直未正式支持这些操作。自 **v9.1.0 Imogen** 起，GPIO 功能的内部表示方式发生了变化。回退时只能恢复到安装 **v9.1.0** 前最后一次保存的 GPIO 配置。
+
+## 获取帮助
 
 <img src="https://user-images.githubusercontent.com/5904370/68332933-e6e5a600-00d7-11ea-885d-50395f7239a1.png" width=150 align="right" />
 
-For a database of supported devices see [Tasmota Device Templates Repository](https://templates.blakadder.com)
+查看已支持的设备，请访问 [Tasmota 设备模板库](https://templates.blakadder.com)。
 
-If you're looking for support on **Tasmota** there are some options available:
+如果你在使用 **Tasmota** 时遇到问题，可以查阅文档或向社区求助。
 
-### Documentation
+### 官方文档
 
-* [Documentation Site](https://tasmota.github.io/docs): For information on how to flash Tasmota, configure, use and expand it
-* [FAQ and Troubleshooting](https://tasmota.github.io/docs/FAQ/): For information on common problems and solutions.
-* [Commands Information](https://tasmota.github.io/docs/Commands): For information on all the commands supported by Tasmota.
+* [使用文档](https://tasmota.github.io/docs)介绍如何刷写、配置、使用和扩展 Tasmota。
+* [常见问题与故障排查](https://tasmota.github.io/docs/FAQ/)汇总了常见问题及解决方法。
+* [命令参考](https://tasmota.github.io/docs/Commands)列出了 Tasmota 支持的全部命令及用法。
 
-### Support's Community
+### 社区支持
 
-* [Tasmota Discussions](https://github.com/arendst/Tasmota/discussions): For Tasmota usage questions, Feature Requests and Projects.
-* [Tasmota Users Chat](https://discord.gg/Ks2Kzd4): For support, troubleshooting and general questions. You have better chances to get fast answers from members of the Tasmota Community.
-* [Search in Issues](https://github.com/arendst/Tasmota/issues): You might find an answer to your question by searching current or closed issues.
-* [Software Problem Report](https://github.com/arendst/Tasmota/issues/new?template=Bug_report.md): For reporting problems of Tasmota Software.
+* 在 [Tasmota 讨论区](https://github.com/arendst/Tasmota/discussions)提问、提出功能需求或分享项目。
+* 加入 [Tasmota 用户聊天室](https://discord.gg/Ks2Kzd4)寻求帮助、排查故障或咨询一般问题，通常能更快得到社区成员的答复。
+* [搜索已有问题](https://github.com/arendst/Tasmota/issues)，看看仍在处理或已经关闭的问题中是否有你需要的答案。
+* 如果发现 Tasmota 软件缺陷，可以[提交问题报告](https://github.com/arendst/Tasmota/issues/new?template=Bug_report.md)。
 
-### Unofficial Community Resources
-* [Tasmota-DE](https://t.me/TasmotaDE): A German-language Telegram group related to Tasmota.
+### 非官方社区资源
 
-## Contribute
+* [Tasmota-DE](https://t.me/TasmotaDE) 是讨论 Tasmota 的德语 Telegram 群组。
 
-You can contribute to Tasmota by
-- Providing Pull Requests (Features, Proof of Concepts, Language files or Fixes)
-- Testing new released features and report issues
-- Donating to acquire hardware for testing and implementing or out of gratitude
-- Contributing missing [documentation](https://tasmota.github.io/docs) for features and devices
+## 参与贡献
 
-[![donate](https://img.shields.io/badge/donate-PayPal-blue.svg)](https://paypal.me/tasmota)
+你可以通过以下方式参与 Tasmota 项目。
 
-## Credits
+- 提交拉取请求（PR），贡献新功能、概念验证原型、语言文件或修复补丁
+- 测试新发布的功能并反馈问题
+- 捐款支持项目购买开发和测试所需的硬件，或以捐赠表达谢意
+- 为尚未收录的功能和设备补充[使用文档](https://tasmota.github.io/docs)
 
-People helping to keep the show on the road:
-- Sfromis providing extensive user support
-- Barbudor providing user support and code fixes and additions
-- David Lang providing initial issue resolution and code optimizations
-- Heiko Krupp for his IRSend, HTU21, SI70xx and Wemo/Hue emulation drivers
-- Wiktor Schmidt for Travis CI implementation
-- Thom Dietrich for PlatformIO optimizations
-- Marinus van den Broek for his EspEasy groundwork
-- Pete Ba for more user friendly energy monitor calibration
-- Lobradov providing compile optimization tips
-- Flexiti for his initial timer implementation
-- reloxx13 for his [TasmoAdmin](https://github.com/reloxx13/TasmoAdmin) management tool
-- Joachim Banzhaf for his TSL2561 library and driver
-- Andre Thomas for providing many drivers
-- Gijs Noorlander for his MHZ19, SenseAir and updated PubSubClient drivers
-- Erik Montnemery for his HomeAssistant Discovery concept and many code tuning tips
-- Federico Leoni for continued HomeAssistant Discovery support
-- Aidan Mountford for his HSB support
-- Daniel Ztolnai for his Serial Bridge implementation
-- Gerhard Mutz for multiple sensor & display drivers, Sunrise/Sunset, and scripting
-- Nuno Ferreira for his HC-SR04 driver
-- Adrian Scillato for his (security)fixes and implementing and maintaining KNX
-- Gennaro Tortone for implementing and maintaining Eastron drivers
-- Raymond Mouthaan for managing Wemos Wiki information
-- Norbert Richter for his [decode-config.py](https://github.com/tasmota/decode-config) tool
-- Joel Stein, digiblur and Shantur Rathore for their Tuya research and driver
-- Frogmore42 for providing many issue answers
-- Jason2866 for platformio support and providing many issue answers
-- Blakadder for managing the document site and providing template management
-- Stephan Hadinger for refactoring light driver, enhancing HueEmulation, LVGL, Zigbee and Berry support
-- tmo for designing the official Tasmota logo
-- Stefan Bode for his Shutter and Deep sleep drivers
-- Jacek Ziółkowski for his [TDM](https://github.com/jziolkowski/tdm) management tool and [Tasmotizer](https://github.com/tasmota/tasmotizer) flashing tool
-- Christian Staars for NRF24L01 and HM-10 Bluetooth sensor support
-- Paul Diem for UDP Group communication support
-- Jörg Schüler-Maroldt for his initial ESP32 port
-- Javier Arigita for his thermostat driver
-- Simon Hailes for ESP32 Bluetooth extensions
-- Many more providing Tips, Wips, Pocs, PRs and Donations
+[![捐赠](https://img.shields.io/badge/donate-PayPal-blue.svg)](https://paypal.me/tasmota)
 
-## License
+## 致谢
 
-This program is licensed under GPL-3.0-only
+感谢以下贡献者一直以来对项目的支持。
+
+- Sfromis 为用户提供了大量帮助
+- Barbudor 为用户提供支持，修复了代码问题并添加了新功能
+- David Lang 负责问题的初步处理和代码优化
+- Heiko Krupp 编写了 IRSend、HTU21、SI70xx 驱动以及 Wemo/Hue 模拟驱动
+- Wiktor Schmidt 集成了 Travis CI
+- Thom Dietrich 优化了 PlatformIO 配置
+- Marinus van den Broek 为 EspEasy 奠定了基础
+- Pete Ba 简化了电能监测器的校准操作
+- Lobradov 提供了编译优化建议
+- Flexiti 实现了最初的定时器功能
+- reloxx13 开发了 [TasmoAdmin](https://github.com/reloxx13/TasmoAdmin) 管理工具
+- Joachim Banzhaf 编写了 TSL2561 库和驱动
+- Andre Thomas 提供了众多驱动
+- Gijs Noorlander 编写了 MHZ19 和 SenseAir 驱动，并更新了 PubSubClient 驱动
+- Erik Montnemery 提出了 Home Assistant 自动发现功能的构想，并提供了许多代码优化建议
+- Federico Leoni 持续为 Home Assistant 自动发现功能提供支持
+- Aidan Mountford 添加了对 HSB 的支持
+- Daniel Ztolnai 实现了串口桥接功能
+- Gerhard Mutz 编写了多种传感器和显示屏驱动，并实现了日出日落时间计算和脚本功能
+- Nuno Ferreira 编写了 HC-SR04 驱动
+- Adrian Scillato 修复了包括安全问题在内的多项缺陷，并实现和维护了 KNX 功能
+- Gennaro Tortone 开发并维护了 Eastron 驱动
+- Raymond Mouthaan 维护了 Wemos Wiki 上的资料
+- Norbert Richter 开发了 [decode-config.py](https://github.com/tasmota/decode-config) 工具
+- Joel Stein、digiblur 和 Shantur Rathore 共同研究了 Tuya 并编写了相关驱动
+- Frogmore42 解答了大量问题
+- Jason2866 提供了 PlatformIO 技术支持并解答了大量问题
+- Blakadder 维护了文档网站并负责模板管理
+- Stephan Hadinger 重构了灯光驱动，并增强了对 Hue 模拟、LVGL、Zigbee 和 Berry 的支持
+- tmo 设计了 Tasmota 官方标志
+- Stefan Bode 编写了卷帘和深度休眠驱动
+- Jacek Ziółkowski 开发了 [TDM](https://github.com/jziolkowski/tdm) 管理工具和 [Tasmotizer](https://github.com/tasmota/tasmotizer) 烧录工具
+- Christian Staars 添加了对 NRF24L01 和 HM-10 蓝牙传感器的支持
+- Paul Diem 添加了对 UDP 组通信的支持
+- Jörg Schüler-Maroldt 完成了最初的 ESP32 移植工作
+- Javier Arigita 编写了恒温器驱动
+- Simon Hailes 扩展了 ESP32 的蓝牙功能
+- 还有许多贡献者分享了实用技巧、开发中的成果和概念验证原型，提交了拉取请求（PR），并为项目捐款
+
+## 许可证
+
+本程序采用 GPL-3.0-only 许可证。
