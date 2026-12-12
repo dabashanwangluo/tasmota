@@ -497,7 +497,7 @@
 #ifdef FIRMWARE_ZB_GW03
   #define CODE_IMAGE_STR "zb-gw03-cn"
   #define ZB_GW03_UI
-  #define ZB_GW03_REVISION "-r11"  // Display only. Do not change the upstream settings migration version.
+  #define ZB_GW03_REVISION "-r12"  // Display only. Do not change the upstream settings migration version.
   // MQTT_TOPIC is PROJECT "_%06X". The default hostname follows that topic.
   // CommandHandler checks the full group subscription for this shared prefix.
   #undef PROJECT

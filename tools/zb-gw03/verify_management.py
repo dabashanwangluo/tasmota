@@ -123,7 +123,7 @@ void view(const char* tag,const char* expected){
 
 }
 int main(){
- for(auto path:{"/cn","/co","/mq","/wi","/up","/zl","/zj"}){
+ for(auto path:{"/cn","/co","/mq","/wi","/up","/ab","/zl","/zj"}){
   server.path=path;page.clear();Gw03BookmarkHelp();
   assert(server.code==403&&has(String("href='")+path+"'")&&!has("<form"));
  }

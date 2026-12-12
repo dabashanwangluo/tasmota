@@ -1,0 +1,17 @@
+const char HTTP_HEAD_STYLE_GW03_ABOUT[] PROGMEM =
+  ".gw-about{display:grid;gap:16px;margin:18px 0;text-align:left}"
+  ".gw-about :is(header,section){padding:clamp(16px,3vw,36px);background:var(--c_frm);border:1px solid var(--gw-line);border-radius:14px}"
+  ".gw-about header{display:flex;align-items:center;justify-content:space-between;gap:5%;background:linear-gradient(115deg,var(--c_frm) 40%,var(--gw-tint))}"
+  ".gw-about header small{color:var(--c_btn);font:600 14px/1.5 system-ui}"
+  ".gw-about h2{font-size:clamp(21px,3vw,30px);margin-top:6px}"
+  ".gw-about p{margin:10px 0 0;max-width:50em;line-height:1.8;color:var(--gw-muted)}"
+  ".gw-about svg{width:min(25%,215px);flex-shrink:0;color:var(--c_btn)}"
+  ".gw-about strong{color:var(--c_ttl);margin:0 4px}"
+  ".gw-about nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:20px}"
+  ".gw-about nav a{display:block;border:1px solid var(--gw-line);border-radius:10px;padding:var(--gw-s);color:var(--c_ttl);background:var(--c_in);text-decoration:none}"
+  ".gw-about nav a:hover{border-color:var(--c_btn);background:var(--gw-tint)}"
+  ".gw-about nav a:before{content:'↗';float:right;color:var(--c_btn);font-size:19px;line-height:1}"
+  ".gw-about b{font-size:16px}.gw-about span{display:block;margin-top:6px;font-size:13px;color:var(--c_btn)}"
+  ".gw-about footer{color:var(--gw-muted);font-size:13px;line-height:1.9}"
+  ".gw-about footer a{color:var(--c_btn);text-decoration:underline;text-underline-offset:3px}"
+  "@media(max-width:799px){.gw-about nav{grid-template-columns:1fr;gap:10px}.gw-about svg{display:none}}";

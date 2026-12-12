@@ -259,6 +259,7 @@ const char HTTP_SCRIPT_INFO_END[] PROGMEM =
     #include "./html_compressed/HTTP_HEAD_STYLE_GW03.h"
     #include "./html_compressed/HTTP_HEAD_STYLE_GW03_MENU.h"
     #include "./html_compressed/HTTP_HEAD_STYLE_GW03_HOME.h"
+    #include "./html_compressed/HTTP_HEAD_STYLE_GW03_ABOUT.h"
     #include "./html_compressed/HTTP_HEAD_STYLE_GW03_DEVICES.h"
     #include "./html_compressed/HTTP_HEAD_STYLE_GW03_RECORDS.h"
     #include "./html_compressed/HTTP_HEAD_STYLE_GW03_RECORDUI.h"
@@ -273,6 +274,7 @@ const char HTTP_SCRIPT_INFO_END[] PROGMEM =
     #include "./html_uncompressed/HTTP_HEAD_STYLE_GW03.h"
     #include "./html_uncompressed/HTTP_HEAD_STYLE_GW03_MENU.h"
     #include "./html_uncompressed/HTTP_HEAD_STYLE_GW03_HOME.h"
+    #include "./html_uncompressed/HTTP_HEAD_STYLE_GW03_ABOUT.h"
     #include "./html_uncompressed/HTTP_HEAD_STYLE_GW03_DEVICES.h"
     #include "./html_uncompressed/HTTP_HEAD_STYLE_GW03_RECORDS.h"
     #include "./html_uncompressed/HTTP_HEAD_STYLE_GW03_RECORDUI.h"
@@ -360,6 +362,24 @@ const char HTTP_GW03_RAIL_LINK[] PROGMEM =
 
 const char HTTP_GW03_TAB_LINK[] PROGMEM =
   "<a href='%s'%s>%s</a>";
+
+const char HTTP_GW03_ABOUT[] PROGMEM =
+  "<main class=gw-about>"
+  "<header><div><small>Tasmota %s</small><h2>ZB-GW03 中文固件</h2>"
+  "<p>本版本由<strong>人在旅途</strong>基于 Tasmota 官方源码修改并维护。"
+  "我们针对中国大陆的使用环境优化了中文界面、Wi-Fi 配网、网络授时和 Zigbee 设备管理。</p></div>"
+  "<svg viewBox='0 0 178 120' aria-hidden=true fill=none stroke=currentColor stroke-width='2.5' stroke-linecap=round stroke-linejoin=round>"
+  "<path opacity='.32' stroke-dasharray='4 6' d='M90 63 153 29M90 63l63 32M90 63 27 29M90 63 27 95'/>"
+  "<path d='M55 49 89 32l34 17v29L89 95 55 78zM55 49l34 17 34-17M89 66v29m-25-30 1 .5m6 3 1 .5M77 25q12-10 24 0m-31-8q19-16 38 0'/>"
+  "<circle cx=24 cy=27 r=7/><circle cx=154 cy=27 r=7/><circle cx=24 cy=96 r=7/><circle cx=154 cy=96 r=7/></svg></header>"
+  "<section><h3>项目与源码</h3><p>欢迎大家一起修改和完善。你可以在定制版仓库反馈问题、提出建议或提交代码。</p>"
+  "<nav aria-label='项目仓库'>"
+  "<a href='https://github.com/dabashanwangluo/tasmota' target=_blank rel='noopener noreferrer'>"
+  "<b>中国大陆定制版</b><span>github.com/dabashanwangluo/tasmota</span></a>"
+  "<a href='https://github.com/arendst/tasmota' target=_blank rel='noopener noreferrer'>"
+  "<b>Tasmota 官方仓库</b><span>github.com/arendst/tasmota</span></a></nav></section>"
+  "<footer>本项目沿用 Tasmota 的 <a href='https://github.com/dabashanwangluo/tasmota/blob/main/LICENSE.txt' "
+  "target=_blank rel='noopener noreferrer'>GPL-3.0-only 开源协议</a>。感谢 Theo Arends 和所有贡献者。</footer></main>";
 
 const char HTTP_GW03_SETUP[] PROGMEM =
   "<header class=gw-title><h1>连接 Wi-Fi</h1><small>第 1 步，共 3 步</small></header>"
@@ -834,6 +854,7 @@ typedef struct WebServerDispatch_t {
 
 #ifdef ZB_GW03_UI
 void HandleGw03Devices(void);
+void HandleGw03About(void);
 uint32_t Gw03RadioState(void);
 uint32_t Gw03ZbFault(void);
 #endif
@@ -854,6 +875,7 @@ const WebServerDispatch_t WebServerDispatch[] PROGMEM = {
 #ifndef FIRMWARE_MINIMAL
   { "cn", HTTP_ANY, HandleConfiguration },
 #ifdef ZB_GW03_UI
+  { "ab", HTTP_GET, HandleGw03About },
   { "zl", HTTP_ANY, HandleGw03Devices },
   { "zj", HTTP_ANY, HandleGw03Devices },
 #endif
@@ -1058,7 +1080,7 @@ static void Gw03BookmarkHelp(void) {
   const String path = Webserver->uri();
   const bool settings = path == F("/cn");
   if (!settings && path != F("/wi") && path != F("/mq") && path != F("/co") &&
-      path != F("/up") && path != F("/zl") && path != F("/zj")) { return; }
+      path != F("/up") && path != F("/ab") && path != F("/zl") && path != F("/zj")) { return; }
   String page = F("<!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
     GW03_FAVICON
     "<title>网关管理</title><style>body{margin:10vh auto;max-width:32em;padding:20px;font:16px/1.7 system-ui;background:#f5f8fa;color:#17233d}"
@@ -1299,7 +1321,8 @@ static const Gw03View gw03_views[] = {
   { "/co", "其他设置", 2, "", "" },
   { "/mn", "管理工具", 3, "工具", "M3 4h18v16H3zM7 9l3 3-3 3m6 0h4" },
   { "/cs", "命令控制台", 3, "", "" },
-  { "/up", "固件升级", 4, "维护", "M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6" },
+  { "/ab", "关于项目", 4, "关于", "M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 0 1 19 0M12 11v5m0-9v.3" },
+  { "/up", "固件升级", 4, "", "" },
   { "/rs", "还原配置", 4, "", "" },
   { "/zbm", "Zigbee 拓扑", 5, "", nullptr },
   { "/tm", "定时任务", 2, "", nullptr },
@@ -1310,7 +1333,7 @@ static const Gw03View gw03_views[] = {
   { "/ext", "扩展管理", 3, "", nullptr },
   { "/ac", "自动配置", 3, "", nullptr }
 };
-static const char* const gw03_titles[] = { "网关概览", "网络连接", "系统设置", "管理工具", "系统维护", "设备管理" };
+static const char* const gw03_titles[] = { "网关概览", "网络连接", "系统设置", "管理工具", "关于网关", "设备管理" };
 
 static int Gw03ViewIndex(const String& path) {
   if (HTTP_ADMIN != Web.state || HTTP_GET != Webserver->method() || WifiIsInManagerMode() ||
@@ -1442,6 +1465,8 @@ void WSContentSendStyle_P(const char* formatP, ...) {
     if (gw_wifi) { WSContentSendRaw_P(HTTP_HEAD_STYLE_GW03_WIFI); }
     else { WSContentSendRaw_P(HTTP_HEAD_STYLE_GW03_MQTT); }
     WSContentSendRaw_P(HTTP_HEAD_STYLE_GW03_EDIT);
+  } else if (gw_path == F("/ab")) {
+    WSContentSendRaw_P(HTTP_HEAD_STYLE_GW03_ABOUT);
   } else if (!gw_devices && gw_path != F("/") && gw_path != F("/cn")) {
     WSContentSendRaw_P(HTTP_HEAD_STYLE_GW03_LAYOUT);
     if (gw_path == F("/cs") || gw_path == F("/bc") || gw_path == F("/tm") ||
@@ -4186,6 +4211,16 @@ uint32_t BUploadWriteBuffer(uint8_t *buf, size_t size) {
 #endif  // USE_WEB_FW_UPGRADE
 
 /*-------------------------------------------------------------------------------------------*/
+
+#if defined(ZB_GW03_UI) && !defined(FIRMWARE_MINIMAL)
+void HandleGw03About(void) {
+  if (!HttpCheckPriviledgedAccess()) { return; }
+  if (!WSContentStart_P(PSTR("关于网关"))) { return; }
+  WSContentSendStyle();
+  WSContentSend_P(HTTP_GW03_ABOUT, TasmotaGlobal.version);
+  WSContentStop();
+}
+#endif
 
 void HandleUpgradeFirmware(void) {
   if (!HttpCheckPriviledgedAccess()) { return; }

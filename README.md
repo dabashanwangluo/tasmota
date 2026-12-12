@@ -4,7 +4,7 @@
 
 <h1 align="center">易微联 ZB-GW03 · 中文网关固件</h1>
 
-<p align="center">Tasmota 16.0.0-r11　·　Zigbee2Tasmota　·　10/100M 以太网　·　MQTT</p>
+<p align="center">Tasmota 16.0.0-r12　·　Zigbee2Tasmota　·　10/100M 以太网　·　MQTT</p>
 
 <p align="center">
   <a href="发布/README.md">固件下载</a>　·
@@ -16,11 +16,15 @@
   <a href="info/zb-gw03/Tasmota.zh-CN.md">Tasmota 中文说明</a>
 </p>
 
-面向已使用 Tasmota 的易微联 ZB-GW03。通过局域网查看设备、电量、信号与最近上报时间，按节点查看 Zigbee 拓扑。管理页的脚本、图标与样式随固件提供，不依赖外部 CDN。
+本项目由 **人在旅途** 基于 [Tasmota 官方仓库](https://github.com/arendst/tasmota) 修改并维护，面向中国大陆使用易微联 ZB-GW03 的用户。我们优化了中文界面、2.4 GHz Wi-Fi 配网、国内授时和 Zigbee 设备管理。欢迎大家在[定制版仓库](https://github.com/dabashanwangluo/tasmota)一起修改和完善。
 
-**[查看 16.0.0-r11 发布说明和升级包](发布/16.0.0-r11/README.md)**　·　[全部版本](发布/README.md)
+通过局域网查看设备、电量、信号与最近上报时间，按节点查看 Zigbee 拓扑。管理页的脚本、图标与样式随固件提供，不依赖外部 CDN。
+
+**[查看 16.0.0-r12 发布说明和升级包](发布/16.0.0-r12/README.md)**　·　[全部版本](发布/README.md)
 
 ## 管理界面
+
+点「关于」可以查看项目说明、维护者、定制版源码、官方仓库和开源协议。上方可切换「关于项目」「固件升级」「还原配置」。右上角「升级」仍直达文件上传页。仓库链接仅在点击时访问 GitHub。
 
 电脑使用左侧导航，手机使用顶部导航。点「设备管理」切换「设备列表」和「设备加入」。升级入口在网关名称前，宽屏右上角显示固件版本，手机可在「概览 → 设备信息」查看。按 Ctrl / ⌘ + K 快速查找。页面样式、拓扑和交互脚本均内置。
 
@@ -110,7 +114,7 @@
 ## 网页升级
 
 1. 先按上文准备好 MQTT 权限和订阅，再在备用网关验证。进入「设置 → 备份配置」，确认下载并妥善保管 .dmp 文件。另存 Zigbee 设备资料、网络备份和当前可用固件。普通配置备份不能代替完整的 Zigbee 网络备份。
-2. 打开「固件升级 → 通过文件升级」（r7 起可点右上角「升级」），选择 **`tasmota32-zb-gw03-cn-16.0.0-r11.bin`**。请勿上传 ZIP 压缩包或 `.factory.bin` 文件。
+2. 打开「固件升级 → 通过文件升级」（r7 起可点右上角「升级」），选择 **`tasmota32-zb-gw03-cn-16.0.0-r12.bin`**。请勿上传 ZIP 压缩包或 `.factory.bin` 文件。
 3. 只点一次「开始升级」，保持网页打开、供电和网络稳定。使用 v16 单应用分区时，浏览器会在切换到 SafeBoot 后自动继续上传。不要刷新、关闭网页或重复提交。如果一直停在 SafeBoot 或提示失败，请保留画面并停止操作。
 4. 重启后进入「概览 → 设备信息」检查版本、网口、MQTT 连接以及原有设备列表，确认能收到新上报。异常时先停止后续操作，保留现场配置。
 
@@ -142,7 +146,7 @@ python -m pip install pioarduino==6.2.0 colorama==0.4.6 littlefs-python==0.19.2
 pio run -e tasmota32-zb-gw03-cn
 ```
 
-本次 r11 在基线预编译后复用缓存构建。首次构建与复编的依赖列表可能不同。需要对照本版时，请核对日志中的 `esp-nimble-cpp @ 2.3.3` 及应用大小。
+本次 r12 在基线预编译后复用缓存构建。首次构建与复编的依赖列表可能不同。需要对照本版时，请核对日志中的 `esp-nimble-cpp @ 2.3.3` 及应用大小。
 
 若构建脚本提示缺少 `colorama`，请使用 PlatformIO 核心目录内 `penv` 的 Python 安装 `colorama==0.4.6` 后重试。
 
@@ -155,6 +159,8 @@ python tools/zb-gw03/verify_setup.py .
 python tools/zb-gw03/verify_devices.py .
 python tools/zb-gw03/verify_radio.py .
 python tools/zb-gw03/verify_management.py .
+python tools/zb-gw03/verify_board.py .
+python tools/zb-gw03/verify_about.py .
 python tools/zb-gw03/verify_styles.py . --firmware build_output/firmware/tasmota32-zb-gw03-cn.bin
 python tools/zb-gw03/package.py
 ```
@@ -166,6 +172,14 @@ python tools/zb-gw03/package.py
 | `tasmota32-zb-gw03-cn.bin` | 已有兼容 Tasmota 的网页文件升级 |
 | `tasmota32-zb-gw03-cn.factory.bin` | 空板或维修用的完整镜像，从 0x0 写入，可能覆盖原有分区和数据 |
 
-本项目保留 [Tasmota v16.0.0](https://github.com/arendst/Tasmota/releases/tag/v16.0.0) 的原始标签。定制构建位于 `master` 分支，使用独立的 [PlatformIO 环境](platformio_tasmota_env32.ini) 和 [ESP32 板级配置](tasmota/include/tasmota_configurations_ESP32.h)。其他目标沿用上游设置。
+## 开源协议与贡献
+
+本定制版基于 [Tasmota v16.0.0](https://github.com/arendst/Tasmota/tree/v16.0.0)，沿用官方的 [GNU GPL 第 3 版（GPL-3.0-only）](LICENSE.txt)。保留 Theo Arends 和其他贡献者的版权声明，第三方组件遵循各自的许可。
+
+2026 年 12 月 13 日，人在旅途更新了 ZB-GW03 中文版的网关导航、项目信息和发布校验。版本号在官方版本后附加修订号。定制目标使用独立的 [PlatformIO 环境](platformio_tasmota_env32.ini) 和 [ESP32 板级配置](tasmota/include/tasmota_configurations_ESP32.h)。
+
+GitHub 默认分支为 `main`。可以在[发布目录](发布/README.md)找到通用固件与校验值，通过对应版本的 Git 标签取得源码。上游 GitHub Actions 配置在本仓库的 `info/zb-gw03/upstream-workflows/` 中以参考文本保存，不会自动运行。
+
+欢迎[反馈问题](https://github.com/dabashanwangluo/tasmota/issues)或[提交改进](https://github.com/dabashanwangluo/tasmota/pulls)。反馈时请说明硬件版本、固件版本和复现步骤，隐去密码、密钥和设备标识。
 
 [上游中文说明](info/zb-gw03/Tasmota.zh-CN.md) · [Zigbee 使用文档](https://tasmota.github.io/docs/Zigbee/) · [升级说明](https://tasmota.github.io/docs/Upgrading/) · [GPL-3.0-only](LICENSE.txt)
