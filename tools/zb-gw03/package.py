@@ -51,7 +51,9 @@ def validate(data, suffix, limit):
             '需要 ESP32 应用镜像，请勿使用 factory 镜像')
     require(sha256(data[:-32]).digest() == data[-32:], '镜像内置 SHA-256 不匹配')
     require(data == (BUILD / 'firmware.bin').read_bytes(), '编译目录和导出文件不一致')
-    for marker in (suffix, 'zb-gw03-cn', 'ZB-GW03-V1.4', 'gw-state', 'gm-graph', '最近上报',
+    for marker in (suffix, '关于项目', '人在旅途', 'GPL-3.0-only', 'gw-about',
+                   "href='https://github.com/dabashanwangluo/tasmota'", "href='https://github.com/arendst/tasmota'",
+                   'zb-gw03-cn', 'ZB-GW03-V1.4', 'gw-state', 'gm-graph', '最近上报',
                    'DBS-IOT-%06X-%08X', 'dabashan_%06X', 'DBS_%06X', 'Dabashan', '设备列表', '设备加入', 'gwModel', 'gw-up', '设备管理', 'IEEE', '确认删除', '启用并重启', 'gw-records', 'gw-credit', 'gwReview', 'gwDelay', 'gwSignal', 'gwFresh', 'gwEdit', '语言播报器', '电源开关', 'gw-pres', '在线', '离线', 'data:image/svg+xml;base64,', '正在刷新网络拓扑', '已移除本地记录', '切换主题并重启',
                    '打开网关管理', '已保存，连接尚未确认', 'gw-rail', 'gw-tabs', 'gwFind', '网关概览', 'gw-mqtt', 'gwpart', 'gw-tools', '保存连接并重启', '推荐设备主题',
                    'ntp.aliyun.com', 'ntp.tencent.com', 'ntp1.aliyun.com'):
@@ -60,7 +62,7 @@ def validate(data, suffix, limit):
                      b'cdn.jsdelivr.net', b'cdnjs.cloudflare.com', b'www.gstatic.com/charts'):
         require(endpoint not in data, '检测到远程页面依赖 ' + endpoint.decode())
     headers = sorted((SOURCE / 'html_uncompressed').glob('HTTP_HEAD_STYLE_GW03*.h'))
-    require(len(headers) >= 11, '网关样式分块缺失')
+    require(len(headers) >= 14, '网关样式分块缺失')
     for header in headers:
         css = (SOURCE / 'html_compressed' / header.name).read_text(encoding='utf-8')
         digest = sha256(header.read_text(encoding='utf-8').encode()).hexdigest()
