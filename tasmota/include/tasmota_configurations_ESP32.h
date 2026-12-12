@@ -493,6 +493,33 @@
 
 #endif  // FIRMWARE_TASMOTA_LVGL *******************************************************************
 
+// eWeLink ZB-GW03 V1.2 (TEMPLATES.md). Keep the existing network on upgrades.
+#ifdef FIRMWARE_ZB_GW03
+  #define CODE_IMAGE_STR "zb-gw03-cn"
+  #define ZB_GW03_UI
+  #undef MODULE
+  #define MODULE USER_MODULE
+  #undef USER_TEMPLATE
+  #define USER_TEMPLATE "{\"NAME\":\"ZB-GW03-V1.2\",\"GPIO\":[0,0,3552,0,3584,0,0,0,5793,5792,320,544,5536,0,5600,0,0,0,0,5568,0,0,0,0,0,0,0,0,608,640,32,0,0,0,0,0],\"FLAG\":0,\"BASE\":1}"
+
+  // LAN8720: PHY address 1, RMII reference clock on GPIO17.
+  #undef ETH_TYPE
+  #define ETH_TYPE 0
+  #undef ETH_ADDRESS
+  #define ETH_ADDRESS 1
+  #undef ETH_CLKMODE
+  #define ETH_CLKMODE 3
+
+  // EFR32MG21 EZSP NCP. Zigbee2Tasmota uses a dedicated UART.
+  #undef SERIAL_LOG_LEVEL
+  #define SERIAL_LOG_LEVEL LOG_LEVEL_NONE
+  #define USE_ZIGBEE
+  #undef USE_ZIGBEE_ZNP
+  #define USE_ZIGBEE_EZSP
+  #define USE_I2C
+  #define USE_ZIGBEE_EEPROM
+#endif  // FIRMWARE_ZB_GW03
+
 /*********************************************************************************************\
  * [tasmota32-zbbrdgpro]
  * Provide an image for Sonoff Zigbee Bridge Pro

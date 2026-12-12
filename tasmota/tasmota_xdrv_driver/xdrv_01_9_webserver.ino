@@ -233,6 +233,14 @@ const char HTTP_SCRIPT_INFO_END[] PROGMEM =
   #include "./html_uncompressed/HTTP_HEAD_STYLE_TOOLTIP.h"
 #endif
 
+#if defined(ZB_GW03_UI) && !defined(FIRMWARE_MINIMAL)
+  #ifdef USE_UNISHOX_COMPRESSION
+    #include "./html_compressed/HTTP_HEAD_STYLE_GW03.h"
+  #else
+    #include "./html_uncompressed/HTTP_HEAD_STYLE_GW03.h"
+  #endif
+#endif
+
 #if defined(USE_ZIGBEE) || defined(USE_LORAWAN_BRIDGE) || defined(USE_MI_ESP32)
 // Styles used for Zigbee and LoRaWan Web UI
 // Battery icon from https://css.gg/battery
@@ -1021,6 +1029,9 @@ void WSContentSendStyle_P(const char* formatP, ...) {
 
   WSContentSendRaw_P(HTTP_HEAD_STYLE1);
   WSContentSendRaw_P(HTTP_HEAD_STYLE2);
+#if defined(ZB_GW03_UI) && !defined(FIRMWARE_MINIMAL)
+  WSContentSendRaw_P(HTTP_HEAD_STYLE_GW03);
+#endif
 
 #if defined(ESP32) || defined(USE_WEB_STATUS_LINE_WIFI)
   WSContentSendRaw_P(HTTP_HEAD_STYLE_TOOLTIP);
