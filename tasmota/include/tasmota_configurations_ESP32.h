@@ -497,7 +497,15 @@
 #ifdef FIRMWARE_ZB_GW03
   #define CODE_IMAGE_STR "zb-gw03-cn"
   #define ZB_GW03_UI
-  #define ZB_GW03_REVISION "-r2"  // Display only. Do not change the upstream settings migration version.
+  #define ZB_GW03_REVISION "-r3"  // Display only. Do not change the upstream settings migration version.
+  // MQTT_TOPIC is PROJECT "_%06X". The default hostname follows that topic.
+  // Keep the plural group distinct from unicast topics (substring matching).
+  #undef PROJECT
+  #define PROJECT "dabashan"
+  #undef MQTT_GRPTOPIC
+  #define MQTT_GRPTOPIC "dabashans"
+  #undef FRIENDLY_NAME
+  #define FRIENDLY_NAME "dabashan"
   #undef USE_GPIO_VIEWER          // Its browser client requires a remote origin.
   #undef MODULE
   #define MODULE USER_MODULE

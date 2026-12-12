@@ -52,7 +52,8 @@ def validate(data, suffix, limit):
     require(sha256(data[:-32]).digest() == data[-32:], '镜像内置 SHA-256 不匹配')
     require(data == (BUILD / 'firmware.bin').read_bytes(), '编译目录和导出文件不一致')
     for marker in (suffix, 'zb-gw03-cn', 'ZB-GW03-V1.2', 'gw-state', 'gm-graph', '最近上报',
-                   'DBS-IOT-%06X', '打开网关管理', '已保存，连接尚未确认', 'gw-mesh',
+                   'DBS-IOT-%06X-%08X', 'dabashan_%06X', 'dabashans', '切换主题并重启',
+                   '打开网关管理', '已保存，连接尚未确认', 'gw-mesh',
                    'ntp.aliyun.com', 'ntp.tencent.com', 'ntp1.aliyun.com'):
         require(marker.encode() in data, '缺少固件标记 ' + marker)
     for endpoint in (b'unpkg.com', b'vis-network', b'thelastoutpostworkshop.github.io',

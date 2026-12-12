@@ -804,6 +804,28 @@ void WebserverStartSocket(void) {
 
 /*-------------------------------------------------------------------------------------------*/
 
+#ifdef FIRMWARE_ZB_GW03
+// Generate the public suffix only on the first AP start. This value is not
+// part of the Tasmota configuration, so restoring a .dmp does not clone it.
+static uint32_t Gw03SetupId(void) {
+  nvs_handle_t handle;
+  if (ESP_OK == nvs_open("zb-gw03", NVS_READWRITE, &handle)) {
+    uint32_t id;
+    esp_err_t err = nvs_get_u32(handle, "setup_id", &id);
+    if (ESP_ERR_NVS_NOT_FOUND == err) {
+      id = HwRandom();
+      err = nvs_set_u32(handle, "setup_id", id);
+      if (ESP_OK == err) { err = nvs_commit(handle); }
+    }
+    nvs_close(handle);
+    if (ESP_OK == err) { return id; }
+  }
+  // Keep provisioning usable if the NVS partition is full or unavailable.
+  uint64_t mac = ESP.getEfuseMac();
+  return GetCfgCrc32(reinterpret_cast<uint8_t*>(&mac), sizeof(mac));
+}
+#endif
+
 void WifiManagerBegin(bool reset_only) {
   // setup AP
   if (!Web.initial_config) { AddLog(LOG_LEVEL_INFO, PSTR(D_LOG_WIFI D_WCFG_2_WIFIMANAGER " " D_ACTIVE_FOR_3_MINUTES)); }
@@ -825,8 +847,9 @@ void WifiManagerBegin(bool reset_only) {
   // bool softAP(const char* ssid, const char* passphrase = NULL, int channel = 1, int ssid_hidden = 0, int max_connection = 4);
 #ifdef FIRMWARE_ZB_GW03
   // Keep the provisioning SSID independent from hostnames, MQTT and station credentials.
-  char setup_ssid[sizeof("DBS-IOT-000000")];
-  snprintf_P(setup_ssid, sizeof(setup_ssid), PSTR("DBS-IOT-%06X"), (unsigned)(ESP_getChipId() & 0xFFFFFF));
+  char setup_ssid[sizeof("DBS-IOT-000000-00000000")];
+  snprintf_P(setup_ssid, sizeof(setup_ssid), PSTR("DBS-IOT-%06X-%08X"),
+    (unsigned)(ESP_getChipId() & 0xFFFFFF), (unsigned)Gw03SetupId());
   WiFi.softAP(setup_ssid, WIFI_AP_PASSPHRASE, channel, 0, 1);
 #else
   WiFi.softAP(TasmotaGlobal.hostname, WIFI_AP_PASSPHRASE, channel, 0, 1);

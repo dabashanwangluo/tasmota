@@ -2450,12 +2450,46 @@ const char HTTP_FORM_MQTT2[] PROGMEM =
   "<p><b>" D_TOPIC "</b> = %%topic%% (%s)<br><input id='mt' placeholder=\"%s\" value=\"%s\"></p>"
   "<p><b>" D_FULL_TOPIC "</b> (%s)<br><input id='mf' placeholder=\"%s\" value=\"%s\"></p>";
 
+#ifdef ZB_GW03_UI
+// Offer the switch only for the previous factory layout. A normal upgrade
+// must not silently move deployed automations to another MQTT topic.
+static bool Gw03CanRenameTopics(void) {
+  if (strcmp(SettingsText(SET_MQTT_TOPIC), "tasmota_%06X") ||
+      strcmp(SettingsText(SET_MQTT_GRP_TOPIC), "tasmotas") ||
+      strcmp(SettingsText(SET_MQTT_FULLTOPIC), MQTT_FULLTOPIC)) { return false; }
+  for (uint32_t i = 0; i < MAX_GROUP_TOPICS - 1; i++) {
+    if (*SettingsText(SET_MQTT_GRP_TOPIC2 + i)) { return false; }
+  }
+  char topic[TOPSZ], client[TOPSZ];
+  Format(topic, MQTT_TOPIC, sizeof(topic));
+  Format(client, SettingsText(SET_MQTT_CLIENT), sizeof(client));
+  return strcmp(topic, client) != 0;
+}
+
+const char HTTP_GW03_RENAME[] PROGMEM =
+  "<fieldset><details><summary style='color:var(--c_btn);cursor:pointer'><b>切换到 dabashan 主题</b></summary>"
+  "<p>新设备主题为 <b>%s</b>，组主题为 <b>" MQTT_GRPTOPIC "</b>。默认主机名会随之更新。</p>"
+  "<p>请先同步调整接入平台的订阅与下发路径。切换后网关会重启，原主题将停止使用。</p>"
+  "<form method='post' action='/mq'><button type='submit' name='gwrename' value='1'>切换主题并重启</button></form>"
+  "</details></fieldset>";
+#endif
+
 void HandleMqttConfiguration(void)
 {
   if (!HttpCheckPriviledgedAccess()) { return; }
 
   AddLog(LOG_LEVEL_DEBUG, PSTR(D_LOG_HTTP D_CONFIGURE_MQTT));
 
+#ifdef ZB_GW03_UI
+  if (Webserver->method() == HTTP_POST && Webserver->hasArg(F("gwrename")) &&
+      Webserver->arg(F("gwrename")) == "1" && Gw03CanRenameTopics()) {
+    // Reuse the normal topic handlers for the previous retained LWT and restart.
+    char rename[] = D_CMND_BACKLOG "0 " D_CMND_TOPIC " 1;" D_CMND_GROUPTOPIC "1 1";
+    ExecuteWebCommand(rename);
+    WebRestart(1);
+    return;
+  }
+#endif
   if (Webserver->hasArg(F("save"))) {
     MqttSaveSettings();
     WebRestart(1);
@@ -2466,6 +2500,11 @@ void HandleMqttConfiguration(void)
 
   WSContentStart_P(PSTR(D_CONFIGURE_MQTT));
   WSContentSendStyle();
+#ifdef ZB_GW03_UI
+  if (Gw03CanRenameTopics()) {
+    WSContentSend_P(HTTP_GW03_RENAME, Format(str, MQTT_TOPIC, sizeof(str)));
+  }
+#endif
   WSContentSend_P(HTTP_FIELDSET_LEGEND, PSTR(D_MQTT_PARAMETERS));
   WSContentSend_P(HTTP_FORM_GET_ACTION, PSTR(WEB_HANDLE_MQTT));
   WSContentSend_P(HTTP_FORM_MQTT1,

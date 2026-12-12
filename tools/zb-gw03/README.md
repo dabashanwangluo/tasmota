@@ -1,10 +1,22 @@
-# ZB-GW03 设备上报和串口接收回归
+# ZB-GW03 离线回归
 
 在本目录使用 Python 3.8 及以上版本和支持 C++17 的主机编译器运行。将最后的路径替换为本轮修改后的 Tasmota 源码根目录。测试不访问网关，无需 PlatformIO。
 
 ```sh
 python3 verify.py /path/to/Tasmota
+python3 verify_topics.py /path/to/Tasmota
+python3 verify_setup.py /path/to/Tasmota
 ```
+
+## 设备主题和主机名
+
+`verify_topics.py` 从实际配置和源文件抽取名称生成、订阅路径、组主题判断、迁移条件和命令处理逻辑，分别编译普通 ESP32 与 ZB-GW03 目标。使用模拟编号检查前导零、十六进制边界、有线后缀、组播区分与自定义配置保留。迁移测试核对网页生成的命令，再分别调用主题处理函数。未启动实际服务器、完整调度器或 MQTT 连接。编译器支持时可加 `--sanitize` 开启 AddressSanitizer 和 UndefinedBehaviorSanitizer。
+
+## 配网热点
+
+`verify_setup.py` 运行提取的芯片编号、热点后缀和名称拼接逻辑。测试替身模拟随机源、NVS 读写和无线接口，核对首次写入、后续复用、故障回退、字节上限及同尾号同随机码的碰撞情况。真机熵源、掉电存储与广播需要上板验证。
+
+## 设备上报和串口接收
 
 脚本分别在启用和关闭 `FIRMWARE_ZB_GW03` 的情况下编译运行。两组均启用 ESP32 和 EZSP。测试直接取用源码中的接收处理、发布刷新、定时器设置和执行、时间差判断、串口初始化及串口接收循环。链表使用项目自带的 TasmotaLList。ZCL 属性解析结果、时钟、UART、状态存储、上层发布和外围回调由本地测试桩模拟。常见编译器可通过环境变量 `CXX` 指定。
 

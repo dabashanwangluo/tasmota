@@ -50,7 +50,12 @@ char* Format(char* output, const char* input_p, int size)
           String mac_address = NetworkUniqueId();
           if (digits > 12) { digits = 12; }
           String mac_part = mac_address.substring(12 - digits);
+#ifdef FIRMWARE_ZB_GW03
+          // The prefix is already in output. Avoid overlapping snprintf arguments.
+          strlcat(output, mac_part.c_str(), size);
+#else
           snprintf_P(output, size, PSTR("%s%s"), output, mac_part.c_str());  // %01X .. %12X - mac address in hex
+#endif
         }
       } else {
         if (strchr(token, 'd')) {
