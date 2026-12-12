@@ -497,12 +497,22 @@
 #ifdef FIRMWARE_ZB_GW03
   #define CODE_IMAGE_STR "zb-gw03-cn"
   #define ZB_GW03_UI
-  #define ZB_GW03_REVISION "-r1"  // Display only. Do not change the upstream settings migration version.
+  #define ZB_GW03_REVISION "-r2"  // Display only. Do not change the upstream settings migration version.
   #undef USE_GPIO_VIEWER          // Its browser client requires a remote origin.
   #undef MODULE
   #define MODULE USER_MODULE
   #undef USER_TEMPLATE
   #define USER_TEMPLATE "{\"NAME\":\"ZB-GW03-V1.2\",\"GPIO\":[0,0,3552,0,3584,0,0,0,5793,5792,320,544,5536,0,5600,0,0,0,0,5568,0,0,0,0,0,0,0,0,608,640,32,0,0,0,0,0],\"FLAG\":0,\"BASE\":1}"
+
+  // Factory defaults only. Retain saved time settings and the normal NTP fallback.
+  #undef APP_TIMEZONE
+  #define APP_TIMEZONE 8  // Fixed UTC+08:00, no DST.
+  #undef NTP_SERVER1
+  #define NTP_SERVER1 "ntp.aliyun.com"
+  #undef NTP_SERVER2
+  #define NTP_SERVER2 "ntp.tencent.com"
+  #undef NTP_SERVER3
+  #define NTP_SERVER3 "ntp1.aliyun.com"
 
   // LAN8720: PHY address 1, RMII reference clock on GPIO17.
   #undef ETH_TYPE

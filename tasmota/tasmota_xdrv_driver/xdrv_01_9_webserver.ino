@@ -113,8 +113,13 @@ const char HTTP_SCRIPT_HIDE[] PROGMEM =
     "eb('but0').style.display='block';"
     "eb('but1').style.display='block';"
     "eb('but13').style.display='block';"
+#ifdef ZB_GW03_UI
+    "if(eb('but0d'))eb('but0d').style.display='block';"
+    "if(eb('but13d'))eb('but13d').style.display='block';"
+#else
     "eb('but0d').style.display='block';"
     "eb('but13d').style.display='block';"
+#endif
   "}";
 
 const char HTTP_SCRIPT_RELOAD_TIME[] PROGMEM =
@@ -283,7 +288,56 @@ const char HTTP_GW03_HEAD[] PROGMEM =
   "<noscript>%s</noscript>"
   "<svg aria-hidden='true' viewBox='0 0 32 32' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round'>"
   "<rect x='4' y='18' width='24' height='10' rx='3'/><path d='M9 23h1m4 0h1m6 0h2M7 8q9-8 18 0m-14 4q5-5 10 0M16 15h.1'/></svg>"
-  "<h3>%s</h3><h2>%s</h2><small>v%s</small>";
+  "<h3>%s</h3><h2>%s</h2><small>v%s</small>"
+  "<svg class=gw-mesh aria-hidden='true' viewBox='0 0 300 130' fill='none' stroke='currentColor'>"
+  "<circle cx='188' cy='65' r='42'/><circle cx='188' cy='65' r='77'/><circle cx='188' cy='65' r='110'/>"
+  "<path d='M34 130 131 14 188 65 253 106 290 24 188 65 120 101 72 18'/>"
+  "<g fill='white'><circle cx='131' cy='14' r='4'/><circle cx='120' cy='101' r='4'/><circle cx='253' cy='106' r='4'/>"
+  "<circle cx='188' cy='65' r='7'/><circle cx='290' cy='24' r='3'/></g></svg>";
+
+const char HTTP_GW03_SETUP[] PROGMEM =
+  "<article class=gw-guide><small>1 / 3</small><h2>选择 Wi-Fi</h2>"
+  "<p>请选择路由器的 2.4 GHz 网络。手机提示无法上网时，请选择「继续连接」。</p></article>";
+
+const char HTTP_GW03_EDIT[] PROGMEM =
+  "<article class=gw-guide><h2>无线网络</h2><p>仅支持 2.4 GHz。更换网络时请填写对应密码。保留星号可沿用原密码，清空会删除密码。保存后网关将重启。</p></article>";
+
+const char HTTP_GW03_FAILED[] PROGMEM =
+  "<p class=gw-warn role=alert><b>连接未成功</b><br>请核对网络名称和密码，确认路由器已开启 2.4 GHz 和自动分配地址，再试一次。</p>";
+
+const char HTTP_GW03_FORM[] PROGMEM =
+  "<fieldset class=gw-form><form method='post' action='/wi'>"
+  "<label for=s1>Wi-Fi 名称</label><input id='s1' name='s1' value=\"%s\" required autocapitalize=off spellcheck=false placeholder='点选上方网络，或手动输入'>"
+  "<label for=p1>Wi-Fi 密码</label><input id='p1' name='p1' type='password' autocomplete='new-password' placeholder='开放网络可留空'>"
+  "<label><input type='checkbox' onclick='sp(\"p1\")'>显示密码</label>"
+  "<button name='save' value='1' type='submit'>连接 Wi-Fi</button></form></fieldset>";
+
+const char HTTP_GW03_STATION[] PROGMEM =
+  "<fieldset class=gw-form><form method='post' action='/wi'>"
+  "<label for=s1>网络名称</label><input id='s1' value=\"%s\" autocapitalize=off spellcheck=false placeholder='点选上方网络，或手动输入'>"
+  "<label for=p1>Wi-Fi 密码</label><input id='p1' type='password' value='" D_ASTERISK_PWD "' autocomplete='new-password'>"
+  "<label for=s2>备用网络名称（选填）</label><input id='s2' value=\"%s\" autocapitalize=off spellcheck=false placeholder='备用 Wi-Fi'>"
+  "<label for=p2>备用网络密码</label><input id='p2' type='password' value='" D_ASTERISK_PWD "' autocomplete='new-password'>"
+  "<label for=h>网关主机名</label><input id='h' value=\"%s\" autocapitalize=off spellcheck=false>"
+  "<label><input type='checkbox' onclick='sp(\"p1\");sp(\"p2\")'>显示新输入的密码</label>";
+
+const char HTTP_GW03_TRY[] PROGMEM =
+  "<article class='gw-guide gw-result'><small>2 / 3</small><h2>正在连接 Wi-Fi</h2>"
+  "<p>请继续连接以 DBS-IOT- 开头的热点，约 10 秒后本页会自动刷新。</p>"
+  "<a href='/'>查看连接结果</a></article>";
+
+const char HTTP_GW03_DONE[] PROGMEM =
+  "<article class='gw-guide gw-result'><small>3 / 3</small>"
+  "<svg aria-hidden='true' viewBox='0 0 48 48'><circle cx='24' cy='24' r='24' fill='var(--gw-tint)'/>"
+  "<path d='M14 24l7 7 13-14' fill='none' stroke='var(--c_btn)' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+  "<h2>Wi-Fi 连接成功</h2>"
+  "<p>请记下网关管理地址</p><strong>http://%s/</strong>"
+  "<ol><li>将手机切回刚才选择的 Wi-Fi。</li><li>等网关重启后，点击下方按钮。若本页已关闭，请在浏览器输入上面的地址。</li></ol>"
+  "<a class=gw-open href='http://%s/'>打开网关管理</a></article>";
+
+const char HTTP_GW03_RETRY[] PROGMEM =
+  "<article class='gw-guide gw-result'><h2>已保存，连接尚未确认</h2>"
+  "<p>网关将重启并重试。请稍后在路由器的设备列表中查看网关地址。若找不到，可接入网线再检查 Wi-Fi 设置。</p></article>";
 
 const char HTTP_GW03_STATUS[] PROGMEM =
   "<div class=gw-state><span class='%s'>%s</span><span class='%s'>MQTT %s</span><span>可用内存 %u KB</span></div>";
@@ -521,6 +575,9 @@ struct WEB {
   bool upload_services_stopped = false;
   bool reset_web_log_flag = false;                  // Reset web console log
   bool initial_config = false;
+#ifdef ZB_GW03_UI
+  uint8_t wifi_result_wait = 0;  // Web provisioning only, in seconds after a successful trial
+#endif
   bool cflg;
 } Web;
 
@@ -766,7 +823,14 @@ void WifiManagerBegin(bool reset_only) {
   if ((channel < 1) || (channel > 13)) { channel = 1; }
 
   // bool softAP(const char* ssid, const char* passphrase = NULL, int channel = 1, int ssid_hidden = 0, int max_connection = 4);
+#ifdef FIRMWARE_ZB_GW03
+  // Keep the provisioning SSID independent from hostnames, MQTT and station credentials.
+  char setup_ssid[sizeof("DBS-IOT-000000")];
+  snprintf_P(setup_ssid, sizeof(setup_ssid), PSTR("DBS-IOT-%06X"), (unsigned)(ESP_getChipId() & 0xFFFFFF));
+  WiFi.softAP(setup_ssid, WIFI_AP_PASSPHRASE, channel, 0, 1);
+#else
   WiFi.softAP(TasmotaGlobal.hostname, WIFI_AP_PASSPHRASE, channel, 0, 1);
+#endif
   delay(500); // Without delay I've seen the IP address blank
   /* Setup the DNS server redirecting all the domains to the apIP */
   DnsServer->setErrorReplyCode(DNSReplyCode::NoError);
@@ -1296,10 +1360,12 @@ void WebRestart(uint32_t type) {
 #if ((RESTART_AFTER_INITIAL_WIFI_CONFIG) && (AFTER_INITIAL_WIFI_CONFIG_GO_TO_NEW_IP))
   // In case of type 3 (New network has been configured) go to the new device's IP in the new Network
   if (3 == type) {
+#ifndef ZB_GW03_UI  // Keep the address on screen until the phone rejoins the LAN.
     WSContentSend_P("setTimeout(function(){location.href='http://%s';},%d);",
       IPForUrl(WiFi.localIP()).c_str(),
       HTTP_RESTART_RECONNECT_TIME
     );
+#endif
   } else {
     WSContentSend_P(HTTP_SCRIPT_RELOAD_TIME, HTTP_RESTART_RECONNECT_TIME);
   }
@@ -1309,6 +1375,19 @@ void WebRestart(uint32_t type) {
   if (!(3 == type)) { WSContentSend_P(HTTP_SCRIPT_RELOAD_TIME, HTTP_RESTART_RECONNECT_TIME); }
 #endif
   WSContentSendStyle();
+#ifdef ZB_GW03_UI
+  if (2 == type) {
+    WSContentSendRaw_P(HTTP_GW03_TRY);
+  } else if (3 == type) {
+    IPAddress ip;
+    if (!Wifi.wifi_test_AP_TIMEOUT && WifiGetIP(&ip, true)) {
+      String address = IPForUrl(ip);
+      WSContentSend_P(HTTP_GW03_DONE, address.c_str(), address.c_str());
+    } else {
+      WSContentSendRaw_P(HTTP_GW03_RETRY);
+    }
+  } else
+#endif
   if (type) {
     if (!(3 == type)) {
       WSContentSend_P(PSTR("<div style='text-align:center;'><b>%s</b><br><br></div>"),
@@ -1333,7 +1412,11 @@ void WebRestart(uint32_t type) {
       WSContentSpaceButton(BUTTON_MAIN);
     }
   }
+#ifdef ZB_GW03_UI
+  if (2 != type && !(3 == type && (TasmotaGlobal.restart_flag || TasmotaGlobal.ota_state_flag))) {
+#else
   if (!(2 == type)) {
+#endif
     AddLog(LOG_LEVEL_DEBUG, PSTR(D_LOG_HTTP D_RESTART));
     ShowWebSource(SRC_WEBGUI);
 #ifdef ESP32
@@ -2052,7 +2135,7 @@ bool HandleRootStatusRefresh(void) {
 #ifdef ZB_GW03_UI
   // Use the standard status refresh. No extra requests or radio probes.
   const bool eth_up = EthernetHasIP();
-  const bool wifi_up = WifiHasIP();
+  const bool wifi_up = WifiGetIP(nullptr, true);  // Exclude the provisioning AP.
   const bool mqtt_up = Settings->flag.mqtt_enabled && MqttIsConnected();
   WSContentSend_P(HTTP_GW03_STATUS,
     (eth_up || wifi_up) ? "ok" : "off",
@@ -2552,6 +2635,18 @@ void HandleWifiConfiguration(void) {
 
   AddLog(LOG_LEVEL_DEBUG, PSTR(D_LOG_HTTP D_CONFIGURE_WIFI));
 
+#ifdef ZB_GW03_UI
+  // A refresh or duplicate submit must not restart a trial or send a second page.
+  if (WIFI_TESTING == Wifi.wifiTest && (Web.wifi_result_wait || WifiIsInManagerMode())) {
+    WebRestart(2);
+    return;
+  }
+  if (WIFI_TEST_FINISHED == Wifi.wifiTest && (Web.wifi_result_wait || WifiIsInManagerMode())) {
+    WebRestart(3);
+    return;
+  }
+#endif
+
   if (Webserver->hasArg(F("save")) && HTTP_MANAGER_RESET_ONLY != Web.state) {
     if ( WifiIsInManagerMode() ) {
       // Test WIFI Connection to Router
@@ -2573,6 +2668,11 @@ void HandleWifiConfiguration(void) {
 //      TasmotaGlobal.blinks = 0;                          // Disable blinks initiated by WifiManager
 
       WebGetArg(PSTR("s1"), tmp, sizeof(tmp));   // SSID1
+#ifdef ZB_GW03_UI
+      // Only consecutive timeouts on the same network qualify for the station-only retry.
+      if (strcmp(tmp, SettingsText(SET_STASSID1))) { Wifi.wifi_test_AP_TIMEOUT = false; }
+      Web.wifi_result_wait = 30;
+#endif
       SettingsUpdateText(SET_STASSID1, tmp);
       WebGetArg(PSTR("p1"), tmp, sizeof(tmp));   // PASSWORD1
       SettingsUpdateText(SET_STAPWD1, tmp);
@@ -2592,6 +2692,7 @@ void HandleWifiConfiguration(void) {
     return;
   }
 
+#ifndef ZB_GW03_UI
   if ( WIFI_TEST_FINISHED == Wifi.wifiTest ) {
     Wifi.wifiTest = WIFI_NOT_TESTING;
     if (Wifi.wifi_test_AP_TIMEOUT) {
@@ -2604,6 +2705,7 @@ void HandleWifiConfiguration(void) {
 #endif  // RESTART_AFTER_INITIAL_WIFI_CONFIG
     }
   }
+#endif
 
   WSContentStart_P(PSTR(D_CONFIGURE_WIFI), !WifiIsInManagerMode());
   WSContentSend_P(HTTP_SCRIPT_WIFI);
@@ -2621,6 +2723,13 @@ void HandleWifiConfiguration(void) {
 
   bool limitScannedNetworks = true;
   if (HTTP_MANAGER_RESET_ONLY != Web.state) {
+#ifdef ZB_GW03_UI
+    WSContentSendRaw_P(WifiIsInManagerMode() ? HTTP_GW03_SETUP : HTTP_GW03_EDIT);
+    if (WifiIsInManagerMode() && WIFI_TEST_FINISHED_BAD == Wifi.wifiTest) {
+      WSContentSendRaw_P(HTTP_GW03_FAILED);
+    }
+    WSContentSendRaw_P(PSTR("<section class=gw-wifi>"));
+#endif
     if (WIFI_TESTING == Wifi.wifiTest) {
       limitScannedNetworks = false;
     } else {
@@ -2631,10 +2740,20 @@ void HandleWifiConfiguration(void) {
       UdpDisconnect();
 #endif  // USE_EMULATION
       int n = WiFi.scanNetworks(true);
+#ifdef ZB_GW03_UI
+      // Leave manual entry available after a busy radio or a failed scan.
+      const uint32_t started = millis();
+      while (n == WIFI_SCAN_RUNNING && millis() - started < 8000) {
+        delay(50);
+        n = WiFi.scanComplete();
+      }
+      if (n < 0) { n = 0; }
+#else
       while(n<0){
         delay(50); // some magic number - maybe non optimal
         n = WiFi.scanComplete();
       }
+#endif
       AddLog(LOG_LEVEL_DEBUG, PSTR(D_LOG_WIFI D_SCAN_DONE));
 
       if (0 == n) {
@@ -2660,16 +2779,21 @@ void HandleWifiConfiguration(void) {
         uint32_t networksToShow = n;
         if ((limitScannedNetworks) && (networksToShow > MAX_WIFI_NETWORKS_TO_SHOW)) { networksToShow = MAX_WIFI_NETWORKS_TO_SHOW; }
 
+#ifndef ZB_GW03_UI
         if (WifiIsInManagerMode()) {
           WSContentTextCenterStart(WebColor(COL_TEXT));
           WSContentSend_P(PSTR(D_SELECT_YOUR_WIFI_NETWORK "</div><br>"));
         }
+#endif
 
 #ifdef USE_ENHANCED_GUI_WIFI_SCAN
         //display networks in page
         bool skipduplicated;
         int ssid_showed = 0;
         for (uint32_t i = 0; i < networksToShow; i++) {
+#ifdef ZB_GW03_UI
+          if (limitScannedNetworks && ssid_showed >= MAX_WIFI_NETWORKS_TO_SHOW) { break; }
+#endif
           if (indices[i] < n) {
             int32_t rssi = WiFi.RSSI(indices[i]);
             String ssid = WiFi.SSID(indices[i]);
@@ -2731,7 +2855,11 @@ void HandleWifiConfiguration(void) {
                   }
                   WSContentSend_P(PSTR("</div></span></div>"));
                 } else {
+#ifdef ZB_GW03_UI
+                  if (networksToShow < n) { networksToShow++; }
+#else
                   if (ssid_showed <= networksToShow) { networksToShow++; }
+#endif
                 }
                 indices[j] = n;
               }
@@ -2779,6 +2907,20 @@ void HandleWifiConfiguration(void) {
       }
     }
 
+#ifdef ZB_GW03_UI
+    WSContentSend_P(PSTR("<div><a href='/wi?scan='>%s</a></div></section>"),
+      limitScannedNetworks ? "查看全部网络" : "重新扫描");
+    if (WifiIsInManagerMode()) {
+      WSContentSend_P(HTTP_GW03_FORM, SettingsTextEscaped(SET_STASSID1).c_str());
+    } else {
+      WSContentSend_P(HTTP_GW03_STATION, SettingsTextEscaped(SET_STASSID1).c_str(),
+        SettingsTextEscaped(SET_STASSID2).c_str(), SettingsTextEscaped(SET_HOSTNAME).c_str());
+#ifdef USE_CORS
+      WSContentSend_P(PSTR("<p><b>" D_CORS_DOMAIN "</b><input id='c' value=\"%s\"></p>"), SettingsTextEscaped(SET_CORS).c_str());
+#endif
+      WSContentSendRaw_P(PSTR("<button name='save' value='1' type='submit'>保存并重启</button></form></fieldset>"));
+    }
+#else
     WSContentSend_P(PSTR("<div><a href='/wi?scan='>%s</a></div><br>"),
       (limitScannedNetworks) ? PSTR(D_SHOW_MORE_WIFI_NETWORKS) : PSTR(D_SCAN_FOR_WIFI_NETWORKS));
     WSContentSend_P(HTTP_FIELDSET_LEGEND, PSTR(D_WIFI_PARAMETERS));
@@ -2805,10 +2947,12 @@ void HandleWifiConfiguration(void) {
     }
 
     WSContentSend_P(HTTP_FORM_END);
+#endif  // ZB_GW03_UI
   }
 
   if (WifiIsInManagerMode()) {
 #ifndef FIRMWARE_MINIMAL
+#ifndef ZB_GW03_UI
     WSContentTextCenterStart(WebColor(COL_TEXT_WARNING));
     WSContentSend_P(PSTR("<h3>"));
 
@@ -2819,6 +2963,7 @@ void HandleWifiConfiguration(void) {
       WSContentSend_P(PSTR(D_CONNECT_FAILED_TO " %s<br>" D_CHECK_CREDENTIALS "</h3></div>"),
         SettingsTextEscaped(SET_STASSID1).c_str());
     }
+#endif
     // More Options Button
     WSContentSend_P(PSTR("<div id=butmod style=\"display:%s;\"></div><p></p><form id=butmo style=\"display:%s;\"><button type='button' onclick='hidBtns()'>" D_SHOW_MORE_OPTIONS "</button></form>"),
       (WIFI_TEST_FINISHED_BAD == Wifi.wifiTest) ? "none" : Web.initial_config ? "block" : "none",
@@ -4808,6 +4953,18 @@ bool Xdrv01(uint32_t function) {
       if (Web.initial_config) {
         Wifi.config_counter = 200;    // Do not restart the device if it has SSId Blank
       }
+#ifdef ZB_GW03_UI
+      // A captive portal may close before the browser requests the result page.
+      // Keep this fallback limited to confirmed, saved web trials in manager mode.
+      if (Web.wifi_result_wait && WIFI_TEST_FINISHED_BAD == Wifi.wifiTest) {
+        Web.wifi_result_wait = 0;
+      }
+      if (Web.wifi_result_wait && WIFI_TEST_FINISHED == Wifi.wifiTest &&
+          !Wifi.wifi_test_AP_TIMEOUT && HTTP_MANAGER == Web.state &&
+          !TasmotaGlobal.restart_flag && !TasmotaGlobal.ota_state_flag) {
+        if (--Web.wifi_result_wait == 0) { TasmotaGlobal.restart_flag = 2; }
+      }
+#endif
       if (Wifi.wifi_test_counter) {
         Wifi.wifi_test_counter--;
         AddLog(LOG_LEVEL_DEBUG, PSTR(D_LOG_WIFI D_TRYING_TO_CONNECT " %s"), SettingsText(SET_STASSID1));
@@ -4869,7 +5026,9 @@ bool Xdrv01(uint32_t function) {
               }
               Wifi.wifi_test_AP_TIMEOUT = true;
           }
+#ifndef ZB_GW03_UI
           WiFi.scanNetworks(); // restart scan
+#endif  // GW03 scans on the next page request only.
         }
       }
       break;

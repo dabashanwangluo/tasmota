@@ -51,7 +51,9 @@ def validate(data, suffix, limit):
             '需要 ESP32 应用镜像，请勿使用 factory 镜像')
     require(sha256(data[:-32]).digest() == data[-32:], '镜像内置 SHA-256 不匹配')
     require(data == (BUILD / 'firmware.bin').read_bytes(), '编译目录和导出文件不一致')
-    for marker in (suffix, 'zb-gw03-cn', 'ZB-GW03-V1.2', 'gw-state', 'gm-graph', '最近上报'):
+    for marker in (suffix, 'zb-gw03-cn', 'ZB-GW03-V1.2', 'gw-state', 'gm-graph', '最近上报',
+                   'DBS-IOT-%06X', '打开网关管理', '已保存，连接尚未确认', 'gw-mesh',
+                   'ntp.aliyun.com', 'ntp.tencent.com', 'ntp1.aliyun.com'):
         require(marker.encode() in data, '缺少固件标记 ' + marker)
     for endpoint in (b'unpkg.com', b'vis-network', b'thelastoutpostworkshop.github.io',
                      b'cdn.jsdelivr.net', b'cdnjs.cloudflare.com', b'www.gstatic.com/charts'):

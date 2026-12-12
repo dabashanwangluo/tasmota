@@ -44,6 +44,9 @@ const uint8_t WIFI_RETRY_OFFSET_SEC = WIFI_RETRY_SECONDS;  // seconds
 #include "lwip/dns.h"
 #ifdef ESP32
   #include "esp_netif.h"
+#ifdef FIRMWARE_ZB_GW03
+  #include <esp_wifi.h>
+#endif  // FIRMWARE_ZB_GW03
 #endif  // ESP32
 
 // Do some cleaning before disconnecting Wifi
@@ -265,6 +268,9 @@ void WifiSetMode(WiFiMode_t wifi_mode) {
   phy_bbpll_en_usb(true);
 #endif  // CONFIG_IDF_TARGET_ESP32C3
   if (WiFi.getMode() == wifi_mode) { return; }
+#if defined(ESP32) && defined(FIRMWARE_ZB_GW03)
+  const bool gw03_wifi_start = (WiFi.getMode() == WIFI_OFF);
+#endif  // FIRMWARE_ZB_GW03
 
   if (wifi_mode != WIFI_OFF) {
     WiFi.hostname(TasmotaGlobal.hostname);  // ESP32 needs this here (before WiFi.mode) for core 2.0.0
@@ -278,6 +284,24 @@ void WifiSetMode(WiFiMode_t wifi_mode) {
     AddLog(LOG_LEVEL_INFO, PSTR(D_LOG_WIFI "Retry set Mode..."));
     delay(100);
   }
+
+#if defined(ESP32) && defined(FIRMWARE_ZB_GW03)
+  // Only replace IDF's world-safe default on radio start. Respect explicit
+  // regions and let 802.11d follow the router once associated.
+  if (gw03_wifi_start && wifi_mode != WIFI_OFF && WiFi.getMode() == wifi_mode) {
+    wifi_country_t country = {};
+    esp_err_t err = esp_wifi_get_country(&country);
+    if (err == ESP_OK && country.policy == WIFI_COUNTRY_POLICY_AUTO &&
+        country.cc[0] == '0' && country.cc[1] == '1' &&
+        (country.cc[2] == '\0' || country.cc[2] == ' ') &&
+        country.schan == 1 && country.nchan == 11) {
+      err = esp_wifi_set_country_code("CN", true);
+    }
+    if (err != ESP_OK) {
+      AddLog(LOG_LEVEL_DEBUG, PSTR(D_LOG_WIFI "CN region setup failed (%d)"), err);
+    }
+  }
+#endif  // FIRMWARE_ZB_GW03
 
   if (wifi_mode == WIFI_OFF) {
     delay(1000);
@@ -497,6 +521,12 @@ void WifiBeginAfterScan(void)
 {
   // Not active
   if (0 == Wifi.scan_state) { return; }
+#if defined(ESP32) && defined(FIRMWARE_ZB_GW03)
+  // A first scan (e.g. SetOption56) can otherwise start STA inside scanNetworks().
+  if ((1 == Wifi.scan_state || 6 == Wifi.scan_state) && WiFi.getMode() == WIFI_OFF) {
+    WifiSetMode(WIFI_STA);
+  }
+#endif  // FIRMWARE_ZB_GW03
   // Init scan when not connected
   if (1 == Wifi.scan_state) {
     memset((void*) &Wifi.bssid, 0, sizeof(Wifi.bssid));
