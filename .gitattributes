@@ -21,3 +21,6 @@
 *.autoconf binary
 *.bin binary
 *.tapp binary
+
+# Keep firmware checksums readable by shasum on every checkout.
+发布/*/SHA256SUMS.txt text eol=lf

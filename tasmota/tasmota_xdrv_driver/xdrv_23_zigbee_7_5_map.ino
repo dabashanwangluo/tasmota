@@ -152,6 +152,24 @@ String EscapeHTMLString(const char *s_P) {
 }
 
 void Z_Mapper::dumpInternals(void) const {
+#ifdef ZB_GW03_UI
+  // Stream the measured topology as plain HTML data, not executable text.
+  WSContentSend_P(PSTR("<section id='gw-data' hidden>"));
+  for (const auto & device : zigbee_devices.getDevices()) {
+    if (device.shortaddr == 0) { continue; }
+    WSContentSend_P(PSTR("<span data-n='0x%04X' data-g='%c'>"),
+                    device.shortaddr, device.isRouter() ? 'r' : 'e');
+    if (device.friendlyName) {
+      WSContentSendRaw_P(EscapeHTMLString(device.friendlyName).c_str());
+    }
+    WSContentSend_P(PSTR("</span>"));
+  }
+  for (auto & edge : edges) {
+    WSContentSend_P(PSTR("<i data-a='0x%04X' data-b='0x%04X' data-q='%u'></i>"),
+                    edge.node_1, edge.node_2, (unsigned)edge.lqi);
+  }
+  WSContentSend_P(PSTR("</section>"));
+#else
   WSContentSend_P(PSTR("nodes:[" "{id:\"0x0000\",label:\"Coordinator\",group:\"o\",title:\"0x0000\"}"));
   for (const auto & device : zigbee_devices.getDevices()) {
     WSContentSend_P(PSTR(",{id:\"0x%04X\",group:\"%c\",title:\"0x%04X\",label:\""),
@@ -176,6 +194,7 @@ void Z_Mapper::dumpInternals(void) const {
                 edge.node_1, edge.node_2, (edge.lqi > 0) ? hex : "", changeUIntScale(edge.lqi, 0, 254, 1, 4));
   }
   WSContentSend_P(PSTR("],"));
+#endif  // ZB_GW03_UI
 }
 
 #endif // USE_ZIGBEE

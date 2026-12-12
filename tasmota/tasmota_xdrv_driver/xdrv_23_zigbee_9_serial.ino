@@ -223,7 +223,12 @@ void ZigbeeInputLoop(void) {
   }     // while (ZigbeeSerial->available())
 
   uint32_t frame_len = zigbee_buffer->len();
+#ifdef FIRMWARE_ZB_GW03
+  // Compare elapsed time, including when the 32-bit millisecond clock wraps.
+  if (frame_complete || (frame_len && (uint32_t)(millis() - zigbee_polling_window) > ZIGBEE_POLLING)) {
+#else
   if (frame_complete || (frame_len && (millis() > (zigbee_polling_window + ZIGBEE_POLLING)))) {
+#endif
     // AddLog(LOG_LEVEL_DEBUG_MORE, PSTR(D_LOG_ZIGBEE "Bytes follow_read_metric = %0d"), ZigbeeSerial->getLoopReadMetric());
     if ((frame_complete) && (frame_len >= 3)) {
       // frame received and has at least 3 bytes (without EOF), checking CRC
@@ -299,7 +304,13 @@ void ZigbeeInitSerial(void)
 		AddLog(LOG_LEVEL_DEBUG_MORE, PSTR(D_LOG_ZIGBEE "GPIOs Rx:%d Tx:%d"), Pin(GPIO_ZIGBEE_RX), Pin(GPIO_ZIGBEE_TX));
     // if TasmotaGlobal.seriallog_level is 0, we allow GPIO 13/15 to switch to Hardware Serial
     int32_t uart_num = TasmotaGlobal.seriallog_level ? 1 : 2;
-    ZigbeeSerial = new TasmotaSerial(Pin(GPIO_ZIGBEE_RX), Pin(GPIO_ZIGBEE_TX), uart_num, 0, 256);   // set a receive buffer of 256 bytes
+#if defined(FIRMWARE_ZB_GW03) && defined(ESP32) && defined(USE_ZIGBEE_EZSP)
+    // UART backlog during bursts, independent of the 256-byte single-frame limit.
+    constexpr uint32_t rx_buffer_bytes = 1024;
+#else
+    constexpr uint32_t rx_buffer_bytes = 256;
+#endif
+    ZigbeeSerial = new TasmotaSerial(Pin(GPIO_ZIGBEE_RX), Pin(GPIO_ZIGBEE_TX), uart_num, 0, rx_buffer_bytes);
     if (ZigbeeSerial == nullptr) {
       AddLog(LOG_LEVEL_INFO, PSTR(D_LOG_ZIGBEE "Failed to allocate TasmotaSerial - aborting Zigbee"));
       return;

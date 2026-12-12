@@ -4,25 +4,35 @@
 
 <h1 align="center">易微联 ZB-GW03 · 中文网关固件</h1>
 
-<p align="center">Tasmota 16.0.0　·　Zigbee2Tasmota　·　10/100M 以太网　·　MQTT</p>
+<p align="center">Tasmota 16.0.0-r1　·　Zigbee2Tasmota　·　10/100M 以太网　·　MQTT</p>
 
 <p align="center">
+  <a href="发布/README.md">固件下载</a>　·
   <a href="#安装前确认">兼容性</a>　·
   <a href="#网页升级">网页升级</a>　·
   <a href="#自行编译">自行编译</a>　·
   <a href="info/zb-gw03/Tasmota.zh-CN.md">Tasmota 中文说明</a>
 </p>
 
-面向已使用 Tasmota 的易微联 ZB-GW03 网关。可在局域网内通过中文网页查看 Zigbee 设备、管理网络和升级固件，也可沿用 MQTT 接入。界面随设备配色显示，手机和电脑都能使用，无需加载外部字体或脚本。
+面向已使用 Tasmota 的易微联 ZB-GW03。通过局域网查看设备、电量、信号与最近上报时间，按节点查看 Zigbee 拓扑。管理页的脚本、图标与样式随固件提供，不依赖外部 CDN。
+
+**[查看 16.0.0-r1 发布说明和升级包](发布/16.0.0-r1/README.md)**　·　[全部版本](发布/README.md)
 
 ## 界面预览
 
-<p align="center">
-  <img src="info/zb-gw03/preview-light.png" width="272" alt="浅色模式下的设备列表和网关菜单">
-  <img src="info/zb-gw03/preview-dark.png" width="272" alt="深色模式下的设备列表和网关菜单">
-</p>
+![网关首页，模拟设备数据](info/zb-gw03/desktop.png)
 
-> 上图使用模拟设备数据展示布局。设备名称、状态及菜单会随实际配置而变化。
+[手机浅色预览](info/zb-gw03/preview-light.png)　·　[手机深色预览](info/zb-gw03/preview-dark.png)
+
+页面跟随系统深浅色偏好。图中设备名称和数值均为模拟数据。管理页显示的最近上报时间不代表休眠设备已离线。
+
+## 本次改动
+
+- 标准门锁和门状态上报在短时重复时保留首次发布期限，避免同设备后续报告持续推迟发布。
+- 扩大 EZSP 串口接收队列并修正计时回绕。保留单帧限制，未新增门锁动作重试。
+- 拓扑图使用本地 SVG 渲染，支持邻居筛选。停用依赖外部资源的 GPIO Viewer。
+
+已完成编译、离线回归和镜像检查。实际门锁的响应、配对保留及断线恢复仍需实机验证。
 
 ## 安装前确认
 
@@ -38,7 +48,7 @@
 ## 网页升级
 
 1. 先在备用网关验证。进入「设置 → 备份配置」，确认下载并妥善保管 .dmp 文件。另存 Zigbee 设备资料、网络备份和当前可用固件。普通配置备份不能代替完整的 Zigbee 网络备份。
-2. 打开「固件升级 → 通过文件升级」，选择 **`tasmota32-zb-gw03-cn.bin`**。请勿上传 ZIP 压缩包或 `.factory.bin` 文件。
+2. 打开「固件升级 → 通过文件升级」，选择 **`tasmota32-zb-gw03-cn-16.0.0-r1.bin`**。请勿上传 ZIP 压缩包或 `.factory.bin` 文件。
 3. 只点一次「开始升级」，保持网页打开、供电和网络稳定。使用 v16 单应用分区时，浏览器会在切换到 SafeBoot 后自动继续上传。不要刷新、关闭网页或重复提交。如果一直停在 SafeBoot 或提示失败，请保留画面并停止操作。
 4. 重启后检查版本、网口、MQTT 连接以及原有设备列表，确认能收到新上报。异常时先停止后续操作，保留现场配置。
 
@@ -57,7 +67,14 @@ pio run -e tasmota32-zb-gw03-cn
 
 若构建脚本提示缺少 `colorama`，请使用 PlatformIO 核心目录内 `penv` 的 Python 安装 `colorama==0.4.6` 后重试。
 
-构建输出位于 `build_output/firmware/`。
+构建输出位于 `build_output/firmware/`。开发者可在仓库根目录执行以下命令，运行上报和串口回归并核对应用镜像。回归需要支持 C++17 的主机编译器。
+
+```sh
+python tools/zb-gw03/verify.py .
+python tools/zb-gw03/package.py
+```
+
+发布脚本从官方版本头与 `ZB_GW03_REVISION` 生成目录和文件名，校验应用分区、镜像、内嵌样式与已知外部依赖，拒绝覆盖内容不同的同名发布文件。重新发布前在[板级配置](tasmota/include/tasmota_configurations_ESP32.h)中递增修订号并重新编译。原始构建文件如下。
 
 | 产物 | 用途 |
 | --- | --- |

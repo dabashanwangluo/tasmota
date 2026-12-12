@@ -277,6 +277,18 @@ const char HTTP_HEAD_STYLE3_MINIMAL[] PROGMEM =
   "<h2>%s</h2>";   // Device name
 #endif  // FIRMWARE_MINIMAL
 
+#ifdef ZB_GW03_UI
+const char HTTP_GW03_HEAD[] PROGMEM =
+  "</style></head><body><div class=gw><div class=gw-head>"
+  "<noscript>%s</noscript>"
+  "<svg aria-hidden='true' viewBox='0 0 32 32' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round'>"
+  "<rect x='4' y='18' width='24' height='10' rx='3'/><path d='M9 23h1m4 0h1m6 0h2M7 8q9-8 18 0m-14 4q5-5 10 0M16 15h.1'/></svg>"
+  "<h3>%s</h3><h2>%s</h2><small>v%s</small>";
+
+const char HTTP_GW03_STATUS[] PROGMEM =
+  "<div class=gw-state><span class='%s'>%s</span><span class='%s'>MQTT %s</span><span>可用内存 %u KB</span></div>";
+#endif
+
 const char HTTP_MENU_HEAD[] PROGMEM =
   "<div style='padding:0px 5px;text-align:center;'><h3><hr>%s<hr></h3></div>";
 
@@ -1063,11 +1075,18 @@ void WSContentSendStyle_P(const char* formatP, ...) {
     (Web.initial_config) ? "" : (Settings->flag5.gui_module_name) ? "" : ModuleName().c_str(),  // SetOption141 - (GUI) Disable display of GUI module name (1)
     (Settings->flag6.gui_device_name) ? "" : SettingsTextEscaped(SET_DEVICENAME).c_str());      // SetOption163 - (GUI) Disable display of GUI device name (1)
 #else // FIRMWARE_MINIMAL
+#ifdef ZB_GW03_UI
+  WSContentSend_P(HTTP_GW03_HEAD, PSTR(D_NOSCRIPT),
+    (Web.initial_config || Settings->flag5.gui_module_name) ? "" : ModuleName().c_str(),
+    Settings->flag6.gui_device_name ? "" : SettingsTextEscaped(SET_DEVICENAME).c_str(),
+    TasmotaGlobal.version);
+#else
   WSContentSend_P(HTTP_HEAD_STYLE3,
     PSTR(D_NOSCRIPT),
     (Web.initial_config) ? "" : (Settings->flag5.gui_module_name) ? "" : ModuleName().c_str(),  // SetOption141 - (GUI) Disable display of GUI module name (1)
     (Settings->flag6.gui_device_name) ? "" : SettingsTextEscaped(SET_DEVICENAME).c_str());      // SetOption163 - (GUI) Disable display of GUI device name (1)
 
+#endif  // ZB_GW03_UI
 #endif // FIRMWARE_MINIMAL
 
   // SetOption53 - Show hostname and IP address in GUI main menu
@@ -1492,6 +1511,9 @@ void HandleRoot(void) {
   WSContentSend_P(HTTP_SCRIPT_ROOT_PART2);
   WSContentSendStyle();
 
+#ifdef ZB_GW03_UI
+  WSContentSendRaw_P(PSTR("<main class=gw-home><section>"));
+#endif
   WSContentSend_P(PSTR("<div style='padding:0;' id='l1' name='l1'></div><div></div>"));
 
 #ifndef FIRMWARE_MINIMAL
@@ -1758,7 +1780,13 @@ void HandleRoot(void) {
   XdrvXsnsCall(FUNC_WEB_ADD_MAIN_BUTTON);
 #endif  // Not FIRMWARE_MINIMAL
 
+#ifdef ZB_GW03_UI
+  WSContentSendRaw_P(PSTR("</section>"));
+#endif
   if (HTTP_ADMIN == Web.state) {
+#ifdef ZB_GW03_UI
+    WSContentSendRaw_P(PSTR("<nav><h3>网关管理</h3>"));
+#endif
 #ifdef FIRMWARE_MINIMAL
     WSContentSpaceButton(BUTTON_FIRMWARE_UPGRADE);
     WSContentButton(BUTTON_CONSOLE);
@@ -1773,7 +1801,13 @@ void HandleRoot(void) {
     }
 #endif  // Not FIRMWARE_MINIMAL
     WSContentButton(BUTTON_RESTART);
+#ifdef ZB_GW03_UI
+    WSContentSendRaw_P(PSTR("</nav>"));
+#endif
   }
+#ifdef ZB_GW03_UI
+  WSContentSendRaw_P(PSTR("</main>"));
+#endif
   WSContentStop();
 }
 
@@ -2015,7 +2049,18 @@ bool HandleRootStatusRefresh(void) {
     WSContentSend_P(PSTR("\">"));
   }
 
-#ifdef USE_WEB_STATUS_LINE
+#ifdef ZB_GW03_UI
+  // Use the standard status refresh. No extra requests or radio probes.
+  const bool eth_up = EthernetHasIP();
+  const bool wifi_up = WifiHasIP();
+  const bool mqtt_up = Settings->flag.mqtt_enabled && MqttIsConnected();
+  WSContentSend_P(HTTP_GW03_STATUS,
+    (eth_up || wifi_up) ? "ok" : "off",
+    eth_up ? "有线已连接" : wifi_up ? "无线已连接" : "网络未连接",
+    mqtt_up ? "ok" : "off",
+    !Settings->flag.mqtt_enabled ? "未启用" : mqtt_up ? "已连接" : "未连接",
+    ESP_getFreeHeap() / 1024);
+#elif defined(USE_WEB_STATUS_LINE)
   // create a first DIV for the upper left status bar, positioned left-justified
   // we use the same string literal for both lines to reduce Flash
   WSContentSend_P(PSTR("<div style='font-size:9px;font-weight:bold;text-align:%s;position:absolute;top:0;%s:0;display:inline-flex;'>"), 

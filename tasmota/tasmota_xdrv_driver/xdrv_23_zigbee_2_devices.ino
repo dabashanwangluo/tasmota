@@ -1254,6 +1254,21 @@ public:
   void queueTimer(uint16_t shortaddr, uint16_t groupaddr, uint32_t wait_ms, uint16_t cluster, uint8_t endpoint, uint8_t category, uint32_t value, Z_DeviceTimer func);
   void runTimer(void);
 
+#ifdef FIRMWARE_ZB_GW03
+  // Only keep an existing deadline while a door/lock report is actually queued.
+  bool hasPendingLockReport(uint16_t shortaddr) {
+    const Z_Device & device = findShortAddr(shortaddr);
+    if (!device.valid() || device.attr_list.isEmpty()) { return false; }
+    if (!device.attr_list.findAttribute(PSTR("LockState")) &&
+        !device.attr_list.findAttribute(PSTR("DoorState"))) { return false; }
+    for (const auto & pending : _deferred) {
+      if (pending.category == Z_CAT_READ_ATTR && pending.shortaddr == shortaddr &&
+          pending.groupaddr == 0) { return true; }
+    }
+    return false;
+  }
+#endif
+
   // Append or clear attributes Json structure
   void jsonAppend(uint16_t shortaddr, const Z_attribute_list &attr_list);
   void jsonPublishFlush(uint16_t shortaddr);    // publish the json message and clear buffer

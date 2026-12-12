@@ -1720,6 +1720,14 @@ void Z_IncomingMessage(class ZCLFrame &zcl_received) {
     // General cluster command
     switch (zcl_received.getCmdId()) {
       case ZCL_DEFAULT_RESPONSE:
+#ifdef FIRMWARE_ZB_GW03
+        // A default response publishes directly. Keep older buffered state ahead of it.
+        if (clusterid == 0x0101 && srcaddr != localShortAddr && zcl_received.payload.len() >= 2 &&
+            zigbee_devices.hasPendingLockReport(srcaddr)) {
+          zigbee_devices.resetTimersForDevice(srcaddr, 0, Z_CAT_READ_ATTR);
+          zigbee_devices.jsonPublishFlush(srcaddr);
+        }
+#endif
         zcl_received.parseResponse();   // Zigbee general "Default Response", publish ZbResponse message
         cmd_ignore = true;
         break;
@@ -1791,8 +1799,18 @@ void Z_IncomingMessage(class ZCLFrame &zcl_received) {
           // there is conflicting values, force a publish of the previous message now and don't coalesce
           zigbee_devices.jsonPublishFlush(srcaddr);
         }
+#ifdef FIRMWARE_ZB_GW03
+        // Same-value repeats still merge. Later traffic must not postpone a lock report.
+        const bool keep_lock_timer = zigbee_devices.hasPendingLockReport(srcaddr);
+#endif
         zigbee_devices.jsonAppend(srcaddr, attr_list);
+#ifdef FIRMWARE_ZB_GW03
+        if (!keep_lock_timer) {
+#endif
           zigbee_devices.setTimer(srcaddr, 0 /* groupaddr */, USE_ZIGBEE_COALESCE_ATTR_TIMER, 0 /*clusterid*/, srcendpoint, Z_CAT_READ_ATTR, 0, &Z_PublishAttributes);
+#ifdef FIRMWARE_ZB_GW03
+        }
+#endif
       } else {
         // Publish immediately
         zigbee_devices.jsonPublishNow(srcaddr, attr_list);

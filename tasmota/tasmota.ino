@@ -384,7 +384,11 @@ struct TasmotaGlobal_t {
 #endif  // USE_PWM_DIMMER
 
   String mqtt_data;                         // Buffer filled by Response functions
+#ifdef ZB_GW03_REVISION
+  char version[16 + sizeof(ZB_GW03_REVISION) - 1];
+#else
   char version[16];                         // Composed version string like 255.255.255.255
+#endif
   char image_name[33];                      // Code image and/or commit
   char hostname[33];                        // Composed Wifi hostname
   char serial_in_buffer[INPUT_BUFFER_SIZE];  // Receive buffer
@@ -692,6 +696,10 @@ void setup(void) {
   if (TASMOTA_VERSION & 0xff) {  // Development or patched version 6.3.0.10
     snprintf_P(TasmotaGlobal.version, sizeof(TasmotaGlobal.version), PSTR("%s.%d"), TasmotaGlobal.version, TASMOTA_VERSION & 0xff);
   }
+
+#ifdef ZB_GW03_REVISION
+  strlcat(TasmotaGlobal.version, ZB_GW03_REVISION, sizeof(TasmotaGlobal.version));
+#endif
 
   // Thehackbox inserts "release" or "commit number" before compiling using sed -i -e 's/PSTR("(%s)")/PSTR("(85cff52-%s)")/g' tasmota.ino
   // Github inserts "release" or "commit number" before compiling using sed -i -e 's/TASMOTA_SHA_SHORT/TASMOTA_SHA_SHORT 85cff52-/g' tasmota_version.h

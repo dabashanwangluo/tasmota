@@ -1,0 +1,1 @@
+eae8cc0c1b36a7e91e2681d115d45df6656cb644831cbd6fee7ed5d75f295b24  tasmota32-zb-gw03-cn-16.0.0-r1.bin

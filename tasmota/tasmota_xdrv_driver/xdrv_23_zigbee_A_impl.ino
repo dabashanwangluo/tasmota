@@ -1929,6 +1929,7 @@ const char ZB_WEB_U[] PROGMEM =
 
     "\0"
     // +++++++++++++++++++++++++++++++++++++++++++++++++++++++
+#ifndef ZB_GW03_UI
     // index 2
     // Start of vis.js box
     //=ZB_WEB_VIS_JS_BEFORE
@@ -1954,6 +1955,7 @@ const char ZB_WEB_U[] PROGMEM =
 
     "\0"
     // +++++++++++++++++++++++++++++++++++++++++++++++++++++++
+#endif  // !ZB_GW03_UI
     // index 4
     // Auto-refresh
     //=ZB_WEB_AUTO_REFRESH
@@ -2034,6 +2036,7 @@ enum {
   ZB_WEB_LINE_END=1590,
 };
 
+#ifndef ZB_GW03_UI
 // Compressed from 1602 to 1072, -33.1%
 const char ZB_WEB[] PROGMEM = "\x00\x65\x3D\x0E\xCA\xB1\xC1\x33\xF0\xF4\xF5\x19\x04\xCF\xC1\xC2\xEA\xB3\x8F\x31"
                              "\x37\xD6\x38\x26\x21\xED\x1D\x61\x9A\x0F\x7F\x05\xF0\x87\x58\x78\x16\x7C\xF3\x33"
@@ -2093,6 +2096,12 @@ const char ZB_WEB[] PROGMEM = "\x00\x65\x3D\x0E\xCA\xB1\xC1\x33\xF0\xF4\xF5\x19\
 // ++++++++++++++++++++^^^^^^^^^^^^^^^^^^^++++++++++++++++++++
 // ++++++++++++++++++++ DO NOT EDIT ABOVE ++++++++++++++++++++
 // +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+#else
+// GW03 omits the two vis.js strings from ZB_WEB_U. Keep the generated
+// offsets for every caller and serve the remaining strings from flash.
+#include "./include/zb_gw03_map.h"
+#endif  // ZB_GW03_UI
 
 // comparator function used to sort Zigbee devices by alphabetical order (if friendlyname)
 // then by shortaddr if they don't have friendlyname
@@ -2189,9 +2198,23 @@ const char HTTP_BTN_ZB_BUTTONS[] PROGMEM =
 void ZigbeeShow(void)
 {
 #ifdef USE_WEBSERVER
+#ifdef ZB_GW03_UI
+  Gw03ZigbeeStrings msg;
+#else
   UnishoxStrings msg(ZB_WEB);
+#endif
   WSContentSend_P(msg[ZB_WEB_CSS]);
   uint32_t zigbee_num = zigbee_devices.devicesSize();
+#ifdef ZB_GW03_UI
+  if (zigbee.init_phase || !zigbee_num) {
+    WSContentSend_P(PSTR("<caption>Zigbee 设备</caption><tr><td class=gw-empty>%s{e}"),
+      zigbee.init_phase ? "正在初始化协调器…" : "尚未添加设备");
+    WSContentSend_P(msg[ZB_WEB_LINE_END]);
+  } else {
+    WSContentSend_P(PSTR("<caption>Zigbee 设备 <span>%u</span></caption>"
+      "<tr class=gw-cols><th>设备名称</th><th>电量</th><th>信号</th><th>最近上报</th></tr>"), zigbee_num);
+  }
+#endif
   if ((zigbee_num > 0) && (!zigbee.init_phase)) {     // don't displays devices on UI if still in initialization phase
     if (zigbee_num > 255) { zigbee_num = 255; }
 
@@ -2228,6 +2251,13 @@ void ZigbeeShow(void)
 
       char sbatt[96];
       char dhm[48];
+#ifdef ZB_GW03_UI
+      if (device.validBatteryPercent()) {
+        snprintf_P(sbatt, sizeof(sbatt), PSTR("%u%%"), (unsigned)device.batt_percent);
+      } else {
+        strlcpy(sbatt, device.isGP() ? "GP" : "—", sizeof(sbatt));
+      }
+#else
       snprintf_P(sbatt, sizeof(sbatt), PSTR("&nbsp;"));
       if (device.validBatteryPercent()) {
         char unit;
@@ -2248,6 +2278,7 @@ void ZigbeeShow(void)
       } else if (device.isGP()) {   // display GP in green for Green Power
         snprintf_P(sbatt, sizeof(sbatt), msg[ZB_WEB_GP]);
       }
+#endif  // ZB_GW03_UI
       uint32_t num_bars = 0;
 
       char slqi[16];
@@ -2269,6 +2300,23 @@ void ZigbeeShow(void)
             WSContentSend_P(PSTR("<i class='b%d%s'></i>"), j, (j >= num_bars) ? PSTR(" o30") : PSTR(""));
           }
       }
+#ifdef ZB_GW03_UI
+      if (!device.validLqi()) { WSContentSendRaw_P(PSTR("—")); }
+      // A battery-powered device may sleep. Report age only, never infer availability.
+      if (!device.validLastSeen() || now < START_VALID_TIME || device.last_seen > now ||
+          device.last_seen < START_VALID_TIME) {
+        strlcpy(dhm, "<td>—", sizeof(dhm));
+      } else {
+        const uint32_t age = now - device.last_seen;
+        if (age < 60) {
+          strlcpy(dhm, "<td>刚刚", sizeof(dhm));
+        } else {
+          const uint32_t unit = (age < 3600) ? 60 : (age < 86400) ? 3600 : 86400;
+          snprintf_P(dhm, sizeof(dhm), PSTR("<td>%u %s"), age / unit,
+                     (unit == 60) ? "分钟" : (unit == 3600) ? "小时" : "天");
+        }
+      }
+#else
       snprintf_P(dhm, sizeof(dhm), PSTR("<td>&nbsp;"));
       if (device.validLastSeen()) {
         char unit;
@@ -2281,6 +2329,7 @@ void ZigbeeShow(void)
         }
       }
 
+#endif  // ZB_GW03_UI
       WSContentSend_PD(msg[ZB_WEB_END_STATUS], dhm);
 
       for (uint8_t i = 0; i < endpoints_max; i++) {
@@ -2384,7 +2433,11 @@ void ZigbeeShow(void)
 
     WSContentSend_P(msg[ZB_WEB_LINE_END]);  // Terminate current multi column table and open new table
   }
+#ifdef ZB_GW03_UI
+  WSContentSendRaw_P(PSTR("<tr><td colspan=2 class=gw-actions>"));
+#else
   WSContentSend_P(PSTR("<tr><td colspan=2>"));
+#endif
   if (!zigbee.init_phase) {
     WSContentSend_P(HTTP_ZB_VERSION,
                     zigbee.major_rel, zigbee.minor_rel,
@@ -2412,7 +2465,7 @@ void ZigbeeMapRefresh(void) {
   Webserver->send(302);
 }
 
-// Display a graphical representation of the Zigbee map using vis.js network
+// Display the measured Zigbee topology.
 void ZigbeeShowMap(void) {
   AddLog(LOG_LEVEL_DEBUG, PSTR(D_LOG_HTTP "Zigbee Mapper"));
 
@@ -2421,7 +2474,11 @@ void ZigbeeShowMap(void) {
     ZigbeeMapAllDevices();
   }
 
+#ifdef ZB_GW03_UI
+  Gw03ZigbeeStrings msg;
+#else
   UnishoxStrings msg(ZB_WEB);
+#endif
   WSContentStart_P(PSTR(D_ZIGBEE_MAPPING_TITLE));
   WSContentSendStyle();
 
@@ -2435,11 +2492,16 @@ void ZigbeeShowMap(void) {
   } else if (!zigbee.mapping_ready) {
     WSContentSend_P(PSTR(D_ZIGBEE_MAPPING_NOT_PRESENT));
   } else {
+#ifdef ZB_GW03_UI
+    zigbee_mapper.dumpInternals();
+    WSContentSendRaw_P(HTTP_GW03_MAP);
+#else
     WSContentSend_P(msg[ZB_WEB_VIS_JS_BEFORE]);
 
     zigbee_mapper.dumpInternals();
 
     WSContentSend_P(msg[ZB_WEB_VIS_JS_AFTER]);
+#endif  // ZB_GW03_UI
     WSContentSend_P(msg[ZB_WEB_MAP_REFRESH], PSTR(D_ZIGBEE_MAP_REFRESH));
   }
   WSContentSpaceButton(BUTTON_MAIN);
