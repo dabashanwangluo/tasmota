@@ -1,1 +1,2 @@
 ee288a9e8e49ad536d06430f660e5e346fb952c514a995ea60cab8afca734f4f  tasmota32-zb-gw03-cn-16.0.0-r12.bin
+b37ecc3b97ef390bb9536a694c3f8de154411c6bf934bfa214a4b97f17be5e43  tasmota32-zb-gw03-cn-16.0.0-r12-private.bin.zip

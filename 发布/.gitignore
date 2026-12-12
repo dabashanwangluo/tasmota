@@ -1,0 +1,3 @@
+# Keep local device defaults and decryption passwords out of releases.
+*-private.bin
+*解压密码*.txt
