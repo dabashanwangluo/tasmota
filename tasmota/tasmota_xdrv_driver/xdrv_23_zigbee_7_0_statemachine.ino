@@ -887,6 +887,47 @@ void EZ_UpdateConfig(uint8_t zb_channel, uint16_t zb_pan_id, uint64_t zb_ext_pan
                             )   // 2800...
 }
 
+#ifdef FIRMWARE_ZB_GW03
+// Keep the startup stage for the local UI if initialization stops. The
+// coordinator may already hold a network even when the host list is empty.
+static const uint8_t GW03_LABEL_HANDSHAKE = 54;
+static uint8_t gw03_zb_stage = 0;
+static bool gw03_zb_retried = false;
+static bool gw03_zb_protect = false;
+void Gw03ZbClearFrames(void);
+
+static int32_t Gw03ZbStage(uint8_t stage) {
+  gw03_zb_stage = stage;
+  if (stage == 7) { gw03_zb_protect = true; }  // Never submit a second formNetwork.
+  return 0;
+}
+
+static int32_t Gw03ZbNetworkInit(int32_t res, const SBuffer &buf) {
+  // EZSP v8 networkInit returns exactly one EmberStatus after the frame ID.
+  if (buf.len() != 3) { return -2; }
+  if (buf.get8(2) == EMBER_NOT_JOINED) {
+    if (!gw03_zb_protect && !zigbee_devices.devicesSize()) {
+      return ZIGBEE_LABEL_CONFIGURE_EZSP;
+    }
+    gw03_zb_stage = 5;
+    return ZIGBEE_LABEL_ABORT;
+  }
+  if (res || buf.get8(2) != EMBER_SUCCESS) { return -2; }
+  gw03_zb_protect = true;
+  return 0;
+}
+
+static int32_t Gw03ZbRetry(uint8_t value) {
+  Gw03ZbClearFrames();
+  if (gw03_zb_retried) { return ZIGBEE_LABEL_ABORT; }
+  // An ambiguous restore must never turn into automatic network formation.
+  if (gw03_zb_stage == 4) { gw03_zb_protect = true; }
+  gw03_zb_retried = true;
+  AddLog(LOG_LEVEL_INFO, PSTR(D_LOG_ZIGBEE "Retrying EZSP once (stage %u)"), gw03_zb_stage);
+  return 0;
+}
+#endif
+
 static const Zigbee_Instruction zb_prog[] PROGMEM = {
   ZI_LABEL(0)
     ZI_CALL(&EZ_Reset_Device, 0)         // immediately drive reset low
@@ -918,6 +959,12 @@ static const Zigbee_Instruction zb_prog[] PROGMEM = {
     ZI_WAIT(30000)
 #endif
 
+#ifdef FIRMWARE_ZB_GW03
+  ZI_LABEL(GW03_LABEL_HANDSHAKE)         // Do not reload the database or duplicate timers.
+    ZI_CALL(&Gw03ZbStage, 2)
+    ZI_ON_TIMEOUT_GOTO(ZIGBEE_LABEL_BAD_CONFIG)
+    ZI_ON_ERROR_GOTO(ZIGBEE_LABEL_BAD_CONFIG)
+#endif
     // Hardware reset
     ZI_LOG(LOG_LEVEL_INFO, kResettingDevice)     // Log Debug: resetting EZSP device
     ZI_CALL(&EZ_Reset_Device, 0)         // LOW = reset
@@ -975,8 +1022,14 @@ static const Zigbee_Instruction zb_prog[] PROGMEM = {
     // Try networkInit to restore settings, and check if network comes up
     ZI_ON_TIMEOUT_GOTO(ZIGBEE_LABEL_BAD_CONFIG)    //
     ZI_ON_ERROR_GOTO(ZIGBEE_LABEL_BAD_CONFIG)
+#ifdef FIRMWARE_ZB_GW03
+    ZI_CALL(&Gw03ZbStage, 4)
+    ZI_SEND(ZBS_NETWORK_INIT)           ZI_WAIT_RECV_FUNC(2500, ZBR_NETWORK_INIT, &Gw03ZbNetworkInit)
+    ZI_WAIT_RECV(5000, ZBR_NETWORK_UP)
+#else
     ZI_SEND(ZBS_NETWORK_INIT)           ZI_WAIT_RECV(2500, ZBR_NETWORK_INIT)
     ZI_WAIT_RECV(1500, ZBR_NETWORK_UP)    // wait for network to start
+#endif
     // check if configuration is ok
     ZI_SEND(ZBS_GET_KEY_NWK)            ZI_WAIT_RECV_FUNC(2500, ZBR_GET_KEY_NWK, &EZ_CheckKeyNWK)
     ZI_SEND(ZBS_GET_EUI64)              ZI_WAIT_RECV_FUNC(2500, ZBR_GET_EUI64, &EZ_GetEUI64)
@@ -986,13 +1039,25 @@ static const Zigbee_Instruction zb_prog[] PROGMEM = {
     ZI_GOTO(ZIGBEE_LABEL_NETWORK_CONFIGURED)
 
   ZI_LABEL(ZIGBEE_LABEL_BAD_CONFIG)
+#ifdef FIRMWARE_ZB_GW03
+    ZI_CALL(&Gw03ZbRetry, 0)
+    ZI_WAIT(1000)
+    ZI_GOTO(GW03_LABEL_HANDSHAKE)
+#else
     ZI_MQTT_STATE(ZIGBEE_STATUS_RESET_CONF, kResetting)
     ZI_CALL(EZ_Set_ResetConfig, 1)           // change mode to reset_config
     ZI_GOTO(ZIGBEE_LABEL_RESTART)       // restart state_machine
+#endif
 
   ZI_LABEL(ZIGBEE_LABEL_CONFIGURE_EZSP)
+#ifdef FIRMWARE_ZB_GW03
+    ZI_CALL(&Gw03ZbStage, 7)
+    ZI_CALL(&EZ_Set_ResetConfig, 0)      // Consume any explicit request only once.
+    ZI_LOG(LOG_LEVEL_INFO, D_LOG_ZIGBEE "Forming EZSP network")
+#else
     // Set back normal error handlers
     ZI_LOG(LOG_LEVEL_INFO, kReconfiguringDevice)     // Log Debug: reconfiguring EZSP device
+#endif
     ZI_ON_TIMEOUT_GOTO(ZIGBEE_LABEL_ABORT)
     ZI_ON_ERROR_GOTO(ZIGBEE_LABEL_ABORT)
     // set encryption keys
@@ -1003,9 +1068,15 @@ static const Zigbee_Instruction zb_prog[] PROGMEM = {
     ZI_WAIT_RECV(5000, ZBR_NETWORK_UP)    // wait for network to start
 
   ZI_LABEL(ZIGBEE_LABEL_NETWORK_CONFIGURED)
+#ifdef FIRMWARE_ZB_GW03
+    ZI_CALL(&Gw03ZbStage, 4)
+    ZI_ON_TIMEOUT_GOTO(ZIGBEE_LABEL_BAD_CONFIG)
+    ZI_ON_ERROR_GOTO(ZIGBEE_LABEL_BAD_CONFIG)
+#else
     // Set back normal error handlers
     ZI_ON_TIMEOUT_GOTO(ZIGBEE_LABEL_ABORT)
     ZI_ON_ERROR_GOTO(ZIGBEE_LABEL_ABORT)
+#endif
     // Query device information
     ZI_SEND(ZBS_GET_EUI64)              ZI_WAIT_RECV_FUNC(2500, ZBR_GET_EUI64, &EZ_GetEUI64)
     ZI_SEND(ZBS_GET_NODEID)             ZI_WAIT_RECV_FUNC(2500, ZBR_GET_NODEID, &EZ_GetNodeId)
@@ -1014,6 +1085,9 @@ static const Zigbee_Instruction zb_prog[] PROGMEM = {
     ZI_SEND(ZBS_SET_MCAST_ENTRY)        ZI_WAIT_RECV(2500, ZBR_SET_MCAST_ENTRY)
 
   ZI_LABEL(ZIGBEE_LABEL_READY)
+#ifdef FIRMWARE_ZB_GW03
+    ZI_CALL(&Gw03ZbStage, 0)
+#endif
     ZI_MQTT_STATE(ZIGBEE_STATUS_OK, kStarted)
     ZI_LOG(LOG_LEVEL_INFO, kZigbeeStarted)
     ZI_CALL(&Z_State_Ready, 1)                    // Now accept incoming messages
@@ -1025,6 +1099,9 @@ static const Zigbee_Instruction zb_prog[] PROGMEM = {
 
   // Error: version of Z-Stack is not supported
   ZI_LABEL(ZIGBEE_LABEL_UNSUPPORTED_VERSION)
+#ifdef FIRMWARE_ZB_GW03
+    ZI_CALL(&Gw03ZbStage, 3)
+#endif
     ZI_MQTT_STATE(ZIGBEE_STATUS_UNSUPPORTED_VERSION, kEZ8)
     ZI_GOTO(ZIGBEE_LABEL_ABORT)
 

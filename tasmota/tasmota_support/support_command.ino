@@ -372,6 +372,28 @@ void ExecuteCommand(const char *cmnd, uint32_t source)
   CommandHandler(stopic, svalue, strlen(svalue));
 }
 
+#ifdef FIRMWARE_ZB_GW03
+// The default group is also the stem of every default unicast topic. Match
+// the actual subscribed path, including the trailing slash and SetOption75.
+static bool Gw03GroupMatch(const char *topic, uint32_t index) {
+  if (!strstr_P(SettingsText(SET_MQTT_FULLTOPIC), MQTT_TOKEN_TOPIC)) { return false; }
+  char path[TOPSZ];
+  const bool fallback = TasmotaGlobal.fallback_topic_flag;
+  TasmotaGlobal.fallback_topic_flag = false;
+  GetGroupTopic_P(path, PSTR(""), index);
+  const size_t len = strlen(path);
+  bool match = len && len < sizeof(path) - 1 && path[len - 1] == '/' && !strncmp(topic, path, len);
+  // A custom device path can be nested under the fixed group subscription.
+  if (match && (Settings->flag3.grouptopic_mode || strchr(TasmotaGlobal.mqtt_topic, '/'))) {
+    GetTopic_P(path, CMND, TasmotaGlobal.mqtt_topic, PSTR(""));
+    const size_t device_len = strlen(path);
+    if (device_len > len && !strncmp(topic, path, device_len)) { match = false; }
+  }
+  TasmotaGlobal.fallback_topic_flag = fallback;
+  return match;
+}
+#endif  // FIRMWARE_ZB_GW03
+
 bool GetFallbackTopicFlag(char* topicBuf) {
   // Use this function to free CommandHandler stack space from TOPSZ
   char stemp1[TOPSZ];
@@ -395,6 +417,9 @@ void CommandHandler(char* topicBuf, char* dataBuf, uint32_t data_len) {
     if (1 == i) { real_index = SET_MQTT_GRP_TOPIC2 -1; }
     char *group_topic = SettingsText(real_index +i);
     if (*group_topic && strstr(topicBuf, group_topic) != nullptr) {
+#ifdef FIRMWARE_ZB_GW03
+      if (!strcmp(group_topic, MQTT_GRPTOPIC) && !Gw03GroupMatch(topicBuf, real_index + i)) { continue; }
+#endif
       grpflg = true;
       break;
     }

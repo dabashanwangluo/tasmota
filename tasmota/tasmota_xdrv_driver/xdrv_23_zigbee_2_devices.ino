@@ -968,6 +968,9 @@ public:
   bool                  is_router;         // flag used by ZbMap to distibguish routers from end-devices
   bool                  hidden;
   bool                  reachable;
+#ifdef FIRMWARE_ZB_GW03
+  bool gw03_restored = false;             // RAM only, restored at coordinator startup
+#endif
   // Light information for Hue integration integration, last known values
 
   // New version of device data handling
@@ -988,6 +991,13 @@ public:
   uint8_t               debounce_endpoint;  // endpoint of the last received packet, or 0 if not active (expired)
   uint8_t               debounce_transact;  // ZCL transaction number of the last packet
   // END OF DEVICE WIDE DATA
+#ifdef FIRMWARE_ZB_GW03
+  // RAM only. Never derive time spent observing a device from the wall clock.
+  uint8_t gw03_probes = 0;
+  bool gw03_heard = false;
+  uint32_t gw03_activity = 0;
+  uint32_t gw03_probe = 0;
+#endif
 
   // Constructor with all defaults
   Z_Device(uint16_t _shortaddr = BAD_SHORTADDR, uint64_t _longaddr = 0x00):
@@ -1017,7 +1027,19 @@ public:
 
   inline bool valid(void)               const { return BAD_SHORTADDR != shortaddr; }    // is the device known, valid and found?
 
+#ifdef FIRMWARE_ZB_GW03
+  ~Z_Device() {
+    // The enclosing list owns the node and the remaining members.
+    free(manufacturerId);
+    free(modelId);
+    free(friendlyName);
+  }
+  inline bool validLongaddr(void) const { return longaddr && longaddr != UINT64_MAX; }
+  bool gw03Unconfigured(void) const;
+  bool gw03EmptyRecord(void) const;
+#else
   inline bool validLongaddr(void)       const { return 0x0000 != longaddr; }
+#endif
   inline bool validManufacturerId(void) const { return nullptr != manufacturerId; }
   inline bool validModelId(void)        const { return nullptr != modelId; }
   inline bool validFriendlyName(void)   const { return nullptr != friendlyName; }
@@ -1285,6 +1307,14 @@ public:
   // Remove device from list
   void clearDeviceRouterInfo(void);           // reset all router flags, done just before ZbMap
   bool removeDevice(uint16_t shortaddr);
+#ifdef FIRMWARE_ZB_GW03
+  bool removeByIEEE(uint64_t ieee, uint16_t expected_shortaddr);
+  void gw03MarkPending(void) { gw03_edit_pending = true; dirty(); }
+  void gw03FlushPending(void);
+  bool gw03SaveFailed(void) const { return gw03_save_failed; }
+  void gw03WriteFailed(void) { gw03_save_failed = true; }
+  void gw03Maintenance(void);
+#endif
 
   // Mark data as 'dirty' and requiring to save in Flash
   void dirty(void);
@@ -1304,7 +1334,17 @@ private:
   //int32_t findShortAddrIdx(uint16_t shortaddr) const;
   // Create a new entry in the devices list - must be called if it is sure it does not already exist
   Z_Device & createDeviceEntry(uint16_t shortaddr, uint64_t longaddr = 0);
+#ifdef FIRMWARE_ZB_GW03
+  bool gw03_edit_pending = false;
+  bool gw03_save_failed = false;
+  uint32_t gw03_last_sweep = 0;
+  void gw03CancelTimers(uint16_t shortaddr);
+  void gw03Detach(Z_Device & device);
+  uint32_t gw03_last_scan = 0;
+  uint32_t gw03_ready_since = 0;
+#else
   void freeDeviceEntry(Z_Device *device);
+#endif
 };
 
 /*********************************************************************************************\

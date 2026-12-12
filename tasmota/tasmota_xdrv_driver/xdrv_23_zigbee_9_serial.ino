@@ -70,6 +70,31 @@ bool Z_LedStatusSet(bool onoff) {
 #include <TasmotaSerial.h>
 TasmotaSerial *ZigbeeSerial = nullptr;
 
+#if defined(FIRMWARE_ZB_GW03) && defined(USE_ZIGBEE_EZSP)
+uint32_t Gw03ZbFault(void) {
+  if (!ZigbeeSerial) { return 1; }
+  return zigbee.active ? 0 : gw03_zb_stage;
+}
+
+void Gw03ZbClearFrames(void) {
+  // A new ASH session invalidates all sequence numbers and pending messages.
+  for (auto *packet : EZSP_Serial.to_packets) { delete packet; }
+  EZSP_Serial = EZSP_Serial_t();
+}
+
+static void Gw03ZbLinkLost(void) {
+  // Ignore stale startup messages until the first hardware reset.
+  if (zigbee.init_phase && !gw03_zb_stage) { return; }
+  if (gw03_zb_stage == 4) { gw03_zb_protect = true; }
+  Gw03ZbClearFrames();
+  gw03_zb_stage = 6;
+  zigbee.init_phase = true;
+  zigbee.permit_end_time = 0;
+  zigbee.mapping_in_progress = false;
+  ZigbeeGotoLabel(ZIGBEE_LABEL_BAD_CONFIG);
+}
+#endif
+
 /********************************************************************************************/
 //
 // Called at event loop, checks for incoming data from the CC2530
@@ -318,9 +343,20 @@ void ZigbeeInitSerial(void)
     if (!ZigbeeSerial->isValid()) {
       AddLog(LOG_LEVEL_INFO, PSTR(D_LOG_ZIGBEE "Invalid Serial GPIOs - aborting Zigbee"));
       delete ZigbeeSerial;
+      ZigbeeSerial = nullptr;
       return;
     }
+#if defined(FIRMWARE_ZB_GW03) && defined(ESP32) && defined(USE_ZIGBEE_EZSP)
+    // TasmotaSerial validates the pins first. Check the UART driver as well.
+    if (!ZigbeeSerial->begin(115200) || !ZigbeeSerial->getesp32hws() || !*ZigbeeSerial->getesp32hws()) {
+      AddLog(LOG_LEVEL_INFO, PSTR(D_LOG_ZIGBEE "UART unavailable - aborting Zigbee"));
+      delete ZigbeeSerial;
+      ZigbeeSerial = nullptr;
+      return;
+    }
+#else
     ZigbeeSerial->begin(115200);
+#endif
 #ifdef ESP8266
     if (ZigbeeSerial->hardwareSerial()) {
       ClaimSerial();
@@ -670,6 +706,9 @@ void ZigbeeProcessInputRaw(SBuffer &buf) {
       // RSTACK
       // received just after boot, either because of Power up, hardware reset or RST
       EZ_RSTACK(buf.get8(2));
+#ifdef FIRMWARE_ZB_GW03
+      if (!zigbee.init_phase) { Gw03ZbLinkLost(); return; }
+#endif
       EZSP_Serial.from_ack = 0;
       EZSP_Serial.to_ack = 0;
       EZSP_Serial.to_end = 0;
@@ -685,8 +724,12 @@ void ZigbeeProcessInputRaw(SBuffer &buf) {
 
       // ERROR
       EZ_ERROR(buf.get8(2));
+#ifdef FIRMWARE_ZB_GW03
+      Gw03ZbLinkLost();
+#else
       zigbee.active = false;           // stop all zigbee activities
       TasmotaGlobal.restart_flag = 2;  // there is nothing more we can do except restart
+#endif
     } else {
 
       // Unknown

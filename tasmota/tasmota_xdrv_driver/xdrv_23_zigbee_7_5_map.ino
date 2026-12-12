@@ -151,16 +151,31 @@ String EscapeHTMLString(const char *s_P) {
   return s;
 }
 
+#ifdef ZB_GW03_UI
+// Display aliases only. Never assign duplicate command or MQTT identities.
+static const char *Gw03DisplayName(const Z_Device &d) {
+  const char *name = d.friendlyName;
+  const char *model = d.modelId ? d.modelId : "";
+  if (name && *name && strcasecmp(name, model)) { return name; }
+  if (!strcasecmp(model, "ZB-TTS01")) { return "语言播报器"; }
+  if (!strcasecmp(model, "ZB-SW01")) { return "电源开关"; }
+  return name && *name ? name : nullptr;
+}
+#endif
+
 void Z_Mapper::dumpInternals(void) const {
 #ifdef ZB_GW03_UI
   // Stream the measured topology as plain HTML data, not executable text.
   WSContentSend_P(PSTR("<section id='gw-data' hidden>"));
   for (const auto & device : zigbee_devices.getDevices()) {
+#ifdef FIRMWARE_ZB_GW03
+    if (!device.valid() || !device.validLongaddr()) { continue; }
+#endif
     if (device.shortaddr == 0) { continue; }
     WSContentSend_P(PSTR("<span data-n='0x%04X' data-g='%c'>"),
                     device.shortaddr, device.isRouter() ? 'r' : 'e');
-    if (device.friendlyName) {
-      WSContentSendRaw_P(EscapeHTMLString(device.friendlyName).c_str());
+    if (const char *name = Gw03DisplayName(device)) {
+      WSContentSendRaw_P(EscapeHTMLString(name).c_str());
     }
     WSContentSend_P(PSTR("</span>"));
   }

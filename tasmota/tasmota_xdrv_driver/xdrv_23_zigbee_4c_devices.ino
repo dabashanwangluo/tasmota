@@ -240,11 +240,22 @@ bool hibernateDevices(Univ_Write_File & write_data);
 bool hibernateDevices(Univ_Write_File & write_data) {
   // first prefix is number of devices
   size_t devices_size = zigbee_devices.devicesSize();
+#ifdef FIRMWARE_ZB_GW03
+  size_t skip = devices_size > 250 ? devices_size - 250 : 0;
+#endif
   if (devices_size > 250) { devices_size = 250; }         // arbitrarily limit to 250 devices in EEPROM instead of 32 in Flash
   uint8_t devices_size8 = devices_size;
+#ifdef FIRMWARE_ZB_GW03
+  // The count is the entire table when the last device has been forgotten.
+  if (write_data.writeBytes(&devices_size8, sizeof(devices_size8)) != 1) { return false; }
+#else
   write_data.writeBytes((uint8_t*)&devices_size8, sizeof(devices_size8)); // write number of devices in file
+#endif
 
   for (const auto & device : zigbee_devices.getDevices()) {
+#ifdef FIRMWARE_ZB_GW03
+    if (skip && device.gw03EmptyRecord()) { --skip; continue; }
+#endif
     const SBuffer buf = hibernateDevice(device);
     if (buf.len() > 0) {
       int32_t ret = write_data.writeBytes(buf.getBuffer(), buf.len());
@@ -274,11 +285,23 @@ const char * hydrateSingleString(const SBuffer & buf, uint32_t *d) {
  * Supports only v2 and v4
 \*********************************************************************************************/
 void hydrateSingleDevice(const SBuffer & buf_d, uint32_t version) {
+#ifdef FIRMWARE_ZB_GW03
+  if (buf_d.len() < 10) { return; }
+#endif
   uint32_t d = 0;   // index in device buffer
   uint16_t shortaddr = buf_d.get16(d);  d += 2;
   uint64_t longaddr  = buf_d.get64(d);  d += 8;
   size_t   buf_len = buf_d.len();
+#ifdef FIRMWARE_ZB_GW03
+  if (shortaddr >= 0xFFF8 && shortaddr != BAD_SHORTADDR) { return; }
+  // An old placeholder following its confirmed record cannot clear the saved names.
+  if ((!longaddr || longaddr == UINT64_MAX) && zigbee_devices.findShortAddr(shortaddr).validLongaddr()) { return; }
+#endif
   Z_Device & device = zigbee_devices.updateDevice(shortaddr, longaddr);   // update device's addresses
+#ifdef FIRMWARE_ZB_GW03
+  if (&device == &device_unk) { return; }
+  if (zigbee.init_phase) { device.gw03_restored = true; }
+#endif
 
   // ModelId
   device.setModelId(hydrateSingleString(buf_d, &d));
@@ -452,12 +475,34 @@ bool loadZigbeeDevices(void) {
  * Order of storage for saving is: 1/ EEPROM 2/ File system 3/ Flash (ESP8266 only)
 \*********************************************************************************************/
 void saveZigbeeDevices(void) {
+#ifdef FIRMWARE_ZB_GW03
+  // Check capacity before opening the file for writing. Only completely blank
+  // provisional addresses may yield storage slots. Keep all records in RAM.
+  if (zigbee_devices.devicesSize() > 250) {
+    unsigned required = 0;
+    for (const auto &device : zigbee_devices.getDevices()) {
+      if (!device.gw03EmptyRecord()) { ++required; }
+    }
+    if (required > 250) {
+      zigbee_devices.gw03WriteFailed();
+      AddLog(LOG_LEVEL_ERROR, PSTR(D_LOG_ZIGBEE "Device table exceeds 250 records, previous file preserved"));
+      return;
+    }
+    AddLog(LOG_LEVEL_INFO, PSTR(D_LOG_ZIGBEE "Omitting excess empty records from storage"));
+  }
+#endif
   Univ_Write_File f;
   const char * storage_class = PSTR("");
 
-// TODO can we prioritize filesystem instead of eeprom?
 #ifdef USE_ZIGBEE_EEPROM
+#if defined(FIRMWARE_ZB_GW03) && defined(USE_UFILESYS)
+  // Match loadZigbeeDevices: an existing file takes priority over EEPROM.
+  // Always write v4, preserving a legacy v2 file. Never silently write behind it.
+  const bool has_file = dfsp && (dfsp->exists(TASM_FILE_ZIGBEE) || dfsp->exists(TASM_FILE_ZIGBEE_LEGACY_V2));
+  if (!has_file && zigbee.eeprom_ready) {
+#else
   if (!f.valid() && zigbee.eeprom_ready) {
+#endif
     f.init(ZIGB_NAME4);
     storage_class = PSTR("EEPROM");
   }
@@ -491,6 +536,14 @@ void saveZigbeeDevices(void) {
 
     buf_len = f.getCursor();
     f.close();
+#ifdef FIRMWARE_ZB_GW03
+  }
+  if (!written) {
+    zigbee_devices.gw03WriteFailed();
+    AddLog(LOG_LEVEL_ERROR, PSTR(D_LOG_ZIGBEE "Device table write failed"));
+  } else {
+    zigbee_devices.clean();
+#endif
     AddLog(LOG_LEVEL_INFO, PSTR(D_LOG_ZIGBEE "Zigbee Devices Data saved in %s (%d bytes)"), storage_class, buf_len);
   }
 

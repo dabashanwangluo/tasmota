@@ -152,13 +152,15 @@ void Z_LedStatusSet(bool) {}
 void yield() {}
 struct { bool active, init_phase, state_machine; } zigbee;
 struct { int seriallog_level; } TasmotaGlobal;
+static bool uart_valid = true, uart_begin = true, uart_installed = true;
 struct TasmotaSerial {
     std::deque<uint8_t> fifo;
     unsigned requested;
     TasmotaSerial(int,int,int,int,unsigned n): requested(n) {}
-    bool isValid() const { return true; }
-    void begin(int speed) { assert(speed==115200); }
-    void flush() {}
+    bool isValid() const { return uart_valid; }
+    bool begin(int speed) { assert(speed==115200); return uart_begin; }
+    const bool *getesp32hws() const { return &uart_installed; }
+    void flush() { assert(uart_valid && uart_begin && uart_installed); }
     bool available() const { return !fifo.empty(); }
     int read() { auto b=fifo.front(); fifo.pop_front(); return b; }
     void enqueue(uint8_t b) { if (fifo.size()<requested) fifo.push_back(b); }
@@ -230,6 +232,14 @@ static void test_reports() {
     tick(450); assert(out.size()==1);
 }
 static void test_uart() {
+    if (gw) {
+        for (auto *flag : {&uart_valid, &uart_begin, &uart_installed}) {
+            *flag = false;
+            ZigbeeInitSerial();
+            assert(!zigbee.active && !zigbee.state_machine && !ZigbeeSerial && !zigbee_buffer);
+            *flag = true;
+        }
+    }
     ZigbeeInitSerial();
     assert(zigbee.active && ZigbeeSerial->requested == (gw ? 1024U : 256U));
     assert(zigbee_buffer->capacity==256);

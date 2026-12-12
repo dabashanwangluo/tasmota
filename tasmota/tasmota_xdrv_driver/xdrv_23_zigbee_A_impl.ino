@@ -1095,6 +1095,9 @@ void ZigbeeMapAllDevices(void) {
 
   zigbee_devices.setTimer(0x0000, 0, 0 /*wait_ms*/, 0, 0, Z_CAT_ALWAYS, 0 /* value = index */, &Z_Map);
   for (const auto & device : zigbee_devices.getDevices()) {
+#ifdef FIRMWARE_ZB_GW03
+      if (!device.valid()) { continue; }
+#endif
     zigbee_devices.setTimer(device.shortaddr, 0, wait_ms, 0, 0, Z_CAT_ALWAYS, 0 /* value = index */, &Z_Map);
     wait_ms += DELAY_ZBMAP;
   }
@@ -1338,6 +1341,9 @@ void CmndZbInfo(void) {
   if (strlen(XdrvMailbox.data) == 0) {
     // if empty, dump for all values
     for (const auto & device : zigbee_devices.getDevices()) {
+#ifdef FIRMWARE_ZB_GW03
+      if (!device.valid()) { continue; }
+#endif
       CmndZbInfo_inner(device);
     }
   } else {    // try JSON
@@ -1803,6 +1809,9 @@ void CmndZbData(void) {
   if (strlen(XdrvMailbox.data) == 0) {
     // if empty, log values for all devices
     for (const auto & device : zigbee_devices.getDevices()) {
+#ifdef FIRMWARE_ZB_GW03
+      if (!device.valid()) { continue; }
+#endif
       hibernateDeviceData(device);
     }
   } else {
@@ -2195,6 +2204,32 @@ const char HTTP_BTN_ZB_BUTTONS[] PROGMEM =
   "<a href='zbm'><button %s>" D_ZIGBEE_MAP "</button></a>"
   "<p></p>";
 
+#if defined(ZB_GW03_UI) && defined(USE_WEBSERVER)
+static bool Gw03Listed(const Z_Device &d) {
+  return d.valid() && d.validLongaddr() && !d.isCoordinator() && d.shortaddr < 0xFFF8;
+}
+
+// Never wake sleeping end devices to populate the directory. Current-boot
+// reception uses monotonic time, including packets received before NTP.
+static uint32_t Gw03Age(const Z_Device &d) {
+  if (d.gw03_heard) { return TasmotaGlobal.uptime - d.gw03_activity; }
+  if (d.validLastSeen() && d.last_seen >= START_VALID_TIME && d.last_seen <= Rtc.utc_time) { return Rtc.utc_time - d.last_seen; }
+  return UINT32_MAX;
+}
+
+static void Gw03ReportAge(char *dhm, size_t len, uint32_t age) {
+  if (age == UINT32_MAX) {
+    strlcpy(dhm, "<td>—", len);
+  } else if (age < 60) {
+    strlcpy(dhm, "<td>刚刚", len);
+  } else {
+    const uint32_t unit = (age < 3600) ? 60 : (age < 86400) ? 3600 : 86400;
+    snprintf_P(dhm, len, PSTR("<td>%u %s"), age / unit,
+               (unit == 60) ? "分钟" : (unit == 3600) ? "小时" : "天");
+  }
+}
+#endif
+
 void ZigbeeShow(void)
 {
 #ifdef USE_WEBSERVER
@@ -2204,8 +2239,9 @@ void ZigbeeShow(void)
   UnishoxStrings msg(ZB_WEB);
 #endif
   WSContentSend_P(msg[ZB_WEB_CSS]);
-  uint32_t zigbee_num = zigbee_devices.devicesSize();
 #ifdef ZB_GW03_UI
+  uint32_t zigbee_num = 0;
+  for (const auto &d : zigbee_devices.getDevices()) { if (Gw03Listed(d)) { zigbee_num++; } }
   if (zigbee.init_phase || !zigbee_num) {
     WSContentSend_P(PSTR("<caption>Zigbee 设备</caption><tr><td class=gw-empty>%s{e}"),
       zigbee.init_phase ? "正在初始化协调器…" : "尚未添加设备");
@@ -2214,8 +2250,16 @@ void ZigbeeShow(void)
     WSContentSend_P(PSTR("<caption>Zigbee 设备 <span>%u</span></caption>"
       "<tr class=gw-cols><th>设备名称</th><th>电量</th><th>信号</th><th>最近上报</th></tr>"), zigbee_num);
   }
+#else
+  uint32_t zigbee_num = zigbee_devices.devicesSize();
 #endif
   if ((zigbee_num > 0) && (!zigbee.init_phase)) {     // don't displays devices on UI if still in initialization phase
+#ifdef ZB_GW03_UI
+    // The dashboard is refreshed periodically. Avoid sorting linked-list indices
+    // and rescanning the list per row. Keep the same order as the directory.
+    for (const auto &device : zigbee_devices.getDevices()) {
+      if (!Gw03Listed(device)) { continue; }
+#else
     if (zigbee_num > 255) { zigbee_num = 255; }
 
     // sort elements by name, then by id
@@ -2240,8 +2284,13 @@ void ZigbeeShow(void)
     // iterate through devices by alphabetical order
     for (uint32_t i = 0; i < zigbee_num; i++) {
       const Z_Device &device = zigbee_devices.devicesAt(sorted_idx[i]);
+#endif
       uint16_t shortaddr = device.shortaddr;
+#ifdef ZB_GW03_UI
+      const char *name = Gw03DisplayName(device);
+#else
       char *name = (char*) device.friendlyName;
+#endif
 
       char sdevice[33];
       if (nullptr == name) {
@@ -2302,20 +2351,7 @@ void ZigbeeShow(void)
       }
 #ifdef ZB_GW03_UI
       if (!device.validLqi()) { WSContentSendRaw_P(PSTR("—")); }
-      // A battery-powered device may sleep. Report age only, never infer availability.
-      if (!device.validLastSeen() || now < START_VALID_TIME || device.last_seen > now ||
-          device.last_seen < START_VALID_TIME) {
-        strlcpy(dhm, "<td>—", sizeof(dhm));
-      } else {
-        const uint32_t age = now - device.last_seen;
-        if (age < 60) {
-          strlcpy(dhm, "<td>刚刚", sizeof(dhm));
-        } else {
-          const uint32_t unit = (age < 3600) ? 60 : (age < 86400) ? 3600 : 86400;
-          snprintf_P(dhm, sizeof(dhm), PSTR("<td>%u %s"), age / unit,
-                     (unit == 60) ? "分钟" : (unit == 3600) ? "小时" : "天");
-        }
-      }
+      Gw03ReportAge(dhm, sizeof(dhm), Gw03Age(device));
 #else
       snprintf_P(dhm, sizeof(dhm), PSTR("<td>&nbsp;"));
       if (device.validLastSeen()) {
@@ -2438,6 +2474,15 @@ void ZigbeeShow(void)
 #else
   WSContentSend_P(PSTR("<tr><td colspan=2>"));
 #endif
+#ifdef ZB_GW03_UI
+  if (!zigbee.init_phase) {
+    WSContentSend_P(HTTP_ZB_VERSION, zigbee.major_rel, zigbee.minor_rel, zigbee.maint_rel, zigbee.revision);
+  }
+  if (HTTP_ADMIN == Web.state) {
+    WSContentSendRaw_P(PSTR("<a href='/zl'>设备管理</a>"));
+    if (!zigbee.init_phase) { WSContentSendRaw_P(PSTR("<a href='/zbm'>Zigbee 拓扑</a>")); }
+  }
+#else
   if (!zigbee.init_phase) {
     WSContentSend_P(HTTP_ZB_VERSION,
                     zigbee.major_rel, zigbee.minor_rel,
@@ -2452,9 +2497,443 @@ void ZigbeeShow(void)
   } else {
     WSContentSend_P(HTTP_BTN_ZB_BUTTONS, "disabled", D_ZIGBEE_PERMITJOIN, "", "disabled");
   }
+#endif
   WSContentSend_P(PSTR("{e}"));
 #endif // USE_WEBSERVER
 }
+
+#if defined(ZB_GW03_UI) && defined(USE_WEBSERVER)
+// Report availability independently of the driver web callbacks, which are
+// absent when the stored template has no coordinator UART.
+uint32_t Gw03RadioState(void) {
+  if (!PinUsed(GPIO_ZIGBEE_RX) || !PinUsed(GPIO_ZIGBEE_TX)) { return 0; }
+  if (!zigbee.active || Gw03ZbFault()) { return 1; }
+  return zigbee.init_phase ? 2 : 3;
+}
+
+static uint32_t Gw03JoinSeconds(void) {
+  if (!zigbee.permit_end_time) { return 0; }
+  const int32_t left = (int32_t)(zigbee.permit_end_time - millis());
+  return left > 0 ? ((uint32_t)left + 999) / 1000 : 0;
+}
+
+// Use a fixed-width string all the way to the browser. ECMAScript numbers
+// cannot represent every 64-bit IEEE address exactly.
+static bool Gw03DecodePair(const String &pair, uint64_t &ieee, uint16_t &snapshot) {
+  if (pair.length() != 20) { return false; }
+  ieee = 0;
+  snapshot = 0;
+  for (uint32_t i = 0; i < 20; i++) {
+    const char ch = pair[i];
+    uint32_t v;
+    if (ch >= '0' && ch <= '9') { v = ch - '0'; }
+    else if (ch >= 'A' && ch <= 'F') { v = ch - 'A' + 10; }
+    else { return false; }
+    if (i < 16) { ieee = (ieee << 4) | v; }
+    else { snapshot = (snapshot << 4) | v; }
+  }
+  return ieee && ieee != UINT64_MAX && snapshot && snapshot < 0xFFF8;
+}
+
+static bool Gw03Forget(const String &pair) {
+  uint64_t ieee;
+  uint16_t snapshot;
+  return Gw03DecodePair(pair, ieee, snapshot) && zigbee_devices.removeByIEEE(ieee, snapshot);
+}
+
+// Keep the row actions usable on a page opened during a transient busy period.
+// Recheck once after the longer deadline. A late timer never authorizes removal.
+static void Gw03BusyNotice(uint32_t joining, bool mapping) {
+  const int32_t ms = (int32_t)(zigbee.mapping_end_time - millis());
+  const uint32_t scan = (mapping && ms > 0) ? ((uint32_t)ms + 999) / 1000 : 0;
+  const uint32_t wait = joining > scan ? joining : scan;
+  const bool refresh = wait && !Webserver->hasArg(F("checked"));
+  const char *reason = joining ? (mapping ? "正在配对并刷新网络拓扑" : "正在允许新设备加入") : "正在刷新网络拓扑";
+  WSContentSend_P(PSTR("<aside class=gw-note role=status><b>%s</b> · 暂不能删除，设备记录已保留。"), reason);
+  if (refresh) {
+    WSContentSend_P(PSTR("<span hidden>约 <b id=gwDelay>%u</b> 秒后自动复查。</span>"), wait);
+  } else {
+    WSContentSendRaw_P(PSTR("结束后请重新核对状态。"));
+  }
+  WSContentSendRaw_P(PSTR("<a href='/zl'>立即复查</a>"));
+  if (joining) { WSContentSendRaw_P(PSTR(" · <a href='/zj'>查看配对</a>")); }
+  WSContentSendRaw_P(PSTR("</aside>"));
+  if (refresh) {
+    WSContentSendRaw_P(PSTR("<script>(()=>{const n=eb('gwDelay'),end=Date.now()+1000*Number(n.textContent);n.parentNode.hidden=false;"
+      "let t=setInterval(()=>{let s=Math.ceil((end-Date.now())/1000);n.textContent=Math.max(0,s);"
+      "if(s<=0&&!document.querySelector('dialog[open]')){clearInterval(t);location.replace('/zl?checked=1')}},1000)})();</script>"));
+  }
+}
+
+// Guard both confirmation views. The hidden IEEE/short pair remains enabled.
+static void Gw03GuardConfirm(void) {
+  WSContentSendRaw_P(PSTR("<script>(()=>{const f=eb('gwConfirm').querySelector('form'),b=f.querySelector('[type=submit]');"
+    "f.onsubmit=e=>{if(b.disabled){e.preventDefault();return}b.disabled=true;b.textContent='删除中…'};"
+    "window.addEventListener('pageshow',()=>{b.disabled=false;b.textContent='确认删除'})})();</script>"));
+}
+
+// Read-only GET fallback for browsers without dialog support or scripting.
+// Only a confirmed POST can forget a device, with a fresh identity check.
+static void Gw03Review(const String &pair) {
+  uint64_t ieee;
+  uint16_t snapshot;
+  if (Webserver->args() == 1 && Gw03DecodePair(pair, ieee, snapshot)) {
+    for (const auto &d : zigbee_devices.getDevices()) {
+      if (!Gw03Listed(d) || d.longaddr != ieee || d.shortaddr != snapshot) { continue; }
+      WSContentSend_P(PSTR("<section id=gwConfirm><form method=post action='/zl'>"
+        "<h2>删除设备记录？</h2><p id=gwTarget>%s · 0x%08X%08X · 0x%04X</p>"
+        "<p>仅删除本地记录，不会让设备退网。再次上报时可能重新出现。</p>"
+        "<input type=hidden name=forget value='%s'><div><a href='/zl'>取消</a>"
+        "<button type=submit>确认删除</button></div></form></section>"),
+        (d.friendlyName && *d.friendlyName) ? EscapeHTMLString(d.friendlyName).c_str() : "未命名设备",
+        (unsigned)(ieee >> 32), (unsigned)ieee, (unsigned)snapshot, pair.c_str());
+      Gw03GuardConfirm();
+      return;
+    }
+  }
+  WSContentSendRaw_P(PSTR("<p class=gw-note role=status>设备或地址已变化，未删除。<a href='/zl'>返回设备列表</a></p>"));
+}
+
+// A model label is not a command name. Only an explicit rename changes ZbName.
+static Z_Device *Gw03Match(const String &pair) {
+  uint64_t ieee;
+  uint16_t snapshot;
+  if (!Gw03DecodePair(pair, ieee, snapshot)) { return nullptr; }
+  Z_Device &d = zigbee_devices.findLongAddr(ieee);
+  if (!Gw03Listed(d) || d.longaddr != ieee || d.shortaddr != snapshot ||
+      &zigbee_devices.findShortAddr(snapshot) != &d) { return nullptr; }
+  return &d;
+}
+
+// Native Zigbee names are limited to 31 bytes. Validate before any allocation
+// or mutation, including malformed UTF-8, control characters and delimiters.
+static bool Gw03NameValid(const String &name) {
+  const size_t n = name.length();
+  const unsigned char *p = (const unsigned char *)name.c_str();
+  if (n > 31 || (n && (*p == ' ' || p[n-1] == ' '))) { return false; }
+  bool numeric = n > 0;
+  for (size_t i = 0; i < n; ) {
+    const unsigned char c = p[i++];
+    if (c < '0' || c > '9') { numeric = false; }
+    if (c < 128) {
+      if (c < 32 || c == 127 || strchr("\"\\/,;+#<>|", c)) { return false; }
+      continue;
+    }
+    if (c < 0xC2 || c > 0xF4) { return false; }
+    const size_t more = (c < 0xE0) ? 1 : (c < 0xF0) ? 2 : 3;
+    if (i + more > n || (c == 0xE0 && p[i] < 0xA0) || (c == 0xED && p[i] >= 0xA0) ||
+        (c == 0xF0 && p[i] < 0x90) || (c == 0xF4 && p[i] > 0x8F)) { return false; }
+    for (size_t j = 0; j < more; j++) { if ((p[i++] & 0xC0) != 0x80) { return false; } }
+  }
+  return !numeric && (n < 2 || p[0] != '0' || (p[1] != 'x' && p[1] != 'X'));
+}
+
+static const char *Gw03Rename(const String &pair, const String &name) {
+  Z_Device *d = Gw03Match(pair);
+  if (!d) { return "/zl?result=stale"; }
+  if (!Gw03NameValid(name)) { return "/zl?result=badname"; }
+  if (!strcmp(name.c_str(), d->friendlyName ? d->friendlyName : "")) { return "/zl?result=same"; }
+  if (name.length()) {
+    for (const auto &other : zigbee_devices.getDevices()) {
+      const char *display = Gw03DisplayName(other);
+      if (&other != d && ((display && !strcasecmp(display, name.c_str())) ||
+          (other.friendlyName && !strcasecmp(other.friendlyName, name.c_str())))) { return "/zl?result=used"; }
+    }
+  }
+  d->setFriendlyName(name.c_str());
+  if (strcmp(name.c_str(), d->friendlyName ? d->friendlyName : "")) { return "/zl?result=failed"; }
+  zigbee_devices.gw03MarkPending();
+  return name.length() ? "/zl?result=named" : "/zl?result=cleared";
+}
+
+static void Gw03Editor(const String &pair) {
+  const bool modal = !pair.length();
+  const Z_Device *d = modal ? nullptr : Gw03Match(pair);
+  if (!modal && !d) {
+    WSContentSendRaw_P(PSTR("<p class=gw-note>地址已变化，未改名。<a href='/zl'>返回设备列表</a></p>"));
+    return;
+  }
+  WSContentSendRaw_P(modal ? PSTR("<dialog id=gwEdit hidden aria-labelledby=gwET>") : PSTR("<section id=gwEdit>"));
+  WSContentSend_P(PSTR("<form method=post action='/zl'><h2 id=gwET>修改设备名称</h2><p id=gwWho>%s</p>"
+    "<input type=hidden name=rename value='%s'><label for=gwLabel>设备名称</label>"
+    "<input id=gwLabel name=label maxlength=31 autocomplete=off placeholder='留空恢复默认显示' value=\"%s\">"),
+    d && Gw03DisplayName(*d) ? EscapeHTMLString(Gw03DisplayName(*d)).c_str() : "", pair.c_str(),
+    d && d->friendlyName ? EscapeHTMLString(d->friendlyName).c_str() : "");
+  if (d) { WSContentSend_P(PSTR("<small>IEEE 0x%08X%08X · 0x%04X</small>"), (unsigned)(d->longaddr >> 32), (unsigned)d->longaddr, (unsigned)d->shortaddr); }
+  WSContentSendRaw_P(PSTR("<small id=gwBytes>最多 31 字节，约 10 个汉字</small><p>留空保存可恢复默认显示。改名会同步到 ZbName，按名称设置的 MQTT 或联动规则可能需要调整。</p>"
+    "<div><a href='/zl'>取消</a><button type=submit>保存名称</button></div></form>"));
+  WSContentSendRaw_P(modal ? PSTR("</dialog>") : PSTR("</section>"));
+  WSContentSendRaw_P(PSTR("<script>(()=>{const d=eb('gwEdit'),f=d.querySelector('form'),i=eb('gwLabel'),b=f.querySelector('button');"
+    "function check(){let v=i.value,n=new Blob([v]).size,m=n>31?'名称不能超过 31 字节':/^\\d+$|^0x|^ | $|[\"\\\\\\/,;+#<>|\\x00-\\x1f\\x7f]/i.test(v)?'请用文字、数字、短横线或下划线，避免纯数字和首尾空格':'';"
+    "i.setCustomValidity(m);eb('gwBytes').textContent=m||n+' / 31 字节 · 留空恢复默认显示'}"
+    "i.oninput=check;check();f.onsubmit=e=>{if(b.disabled){e.preventDefault();return}b.disabled=true;b.textContent='保存中…'};"
+    "window.addEventListener('pageshow',()=>{b.disabled=false;b.textContent='保存名称';if(d.open)d.close()});"
+    "if(!d.showModal)return;"
+    "d.querySelector('a').onclick=e=>{e.preventDefault();d.close()};d.onclose=()=>d.hidden=true;"
+    "eb('gwReview').addEventListener('click',e=>{let a=e.target.closest('.gw-edit');if(!a)return;let r=a.closest('tr'),t=r.querySelector('b');"
+    "f.elements.rename.value=r.querySelector('button').value;i.value=t.hasAttribute('data-set')?t.textContent:'';"
+    "eb('gwWho').textContent=t.textContent+' · '+r.cells[1].textContent+' · '+r.cells[2].textContent;check();"
+    "try{d.hidden=false;d.showModal();e.preventDefault();i.focus();i.select()}catch(_){d.hidden=true}})})();</script>"));
+}
+
+// Apply the same five-minute window to every device. UINT32_MAX (no
+// trustworthy reception time) is offline, as is exactly five minutes.
+static unsigned Gw03Presence(uint32_t age) {
+  return age < 300 ? 1 : 0;
+}
+
+// Stream a small, read-only snapshot. No discovery, routing or device queries.
+static void Gw03Live(void) {
+  WSContentBegin(200, CT_APP_JSON);
+  WSContentSendRaw_P(PSTR("["));
+  bool first = true;
+  for (const auto &d : zigbee_devices.getDevices()) {
+    if (!Gw03Listed(d)) { continue; }
+    uint32_t age = Gw03Age(d);
+    WSContentSend_P(PSTR("%s[\"%08X%08X%04X\",%u,%u,%u,%u]"), first ? "" : ",",
+      (unsigned)(d.longaddr >> 32), (unsigned)d.longaddr, (unsigned)d.shortaddr,
+      Gw03Presence(age), (unsigned)age, (unsigned)d.batt_percent, (unsigned)d.lqi);
+    first = false;
+  }
+  WSContentSendRaw_P(PSTR("]"));
+  WSContentEnd();
+}
+
+static void Gw03DeviceRows(void) {
+  const uint32_t joining = Gw03JoinSeconds();
+  const bool busy = joining || zigbee.mapping_in_progress;
+  const String status = Webserver->arg(F("result"));
+  if (zigbee_devices.gw03SaveFailed()) {
+    WSContentSendRaw_P(PSTR("<p role=alert class=gw-note>设备表保存失败。请检查存储空间和记录数，备份配置后再操作。恢复计数上限为 250 条。</p>"));
+  }
+  if (status == F("named") || status == F("cleared") || status == F("same")) {
+    WSContentSendRaw_P(PSTR("<p role=status class=gw-note>"));
+    WSContentSendRaw_P(status == F("named") ? PSTR("设备名称已更新。请保持供电数秒。") :
+      status == F("cleared") ? PSTR("已恢复默认显示。") : PSTR("名称未变化。"));
+    WSContentSendRaw_P(PSTR("</p>"));
+  } else if (status == F("badname") || status == F("used") || status == F("stale") || status == F("failed")) {
+    WSContentSendRaw_P(PSTR("<p role=alert class=gw-note>未改名。"));
+    WSContentSendRaw_P(status == F("used") ? PSTR("名称已被其他设备使用。") :
+      status == F("stale") ? PSTR("设备或地址已变化，请重新选择。") :
+      status == F("failed") ? PSTR("内存不足，请稍后重试。") :
+      PSTR("限 31 字节，避免纯数字、特殊符号、0x 开头或首尾空格。"));
+    WSContentSendRaw_P(PSTR("</p>"));
+  } else if (status == F("removed")) {
+    WSContentSendRaw_P(PSTR("<p role=status class=gw-note>已移除本地记录。请等几秒再断电，设备再次上报时可能重新出现。</p>"));
+  } else if (status == F("changed")) {
+    WSContentSendRaw_P(PSTR("<p role=status class=gw-note>未删除。设备已不存在或地址已变化，请核对最新列表。</p>"));
+  } else if (status == F("busy") && !busy) {
+    WSContentSendRaw_P(PSTR("<p role=status class=gw-note>上次操作遇到配对或拓扑刷新，未删除。现在可重新选择设备。</p>"));
+  }
+  if (Webserver->args() == 1 && Webserver->arg(F("edit")).length()) {
+    Gw03Editor(Webserver->arg(F("edit")));
+    return;
+  }
+  if (busy) {
+    Gw03BusyNotice(joining, zigbee.mapping_in_progress);
+  } else if (Webserver->hasArg(F("review"))) {
+    Gw03Review(Webserver->arg(F("review")));
+    return;
+  }
+  uint32_t count = 0, pending = 0;
+  for (const auto &d : zigbee_devices.getDevices()) {
+    if (Gw03Listed(d)) { count++; }
+    else if (!d.isCoordinator()) { pending++; }
+  }
+  if (count >= 30) {
+    WSContentSendRaw_P(PSTR("<aside class=gw-note><b>设备较多</b> · 30 台起建议分批配对，错开密集上报。刷新拓扑可能超过 1 分钟，"
+      "频繁刷新会增加延迟。覆盖差时可增加常供电的 Zigbee 路由节点。</aside>"));
+  }
+  if (count + pending >= 200) {
+    WSContentSendRaw_P(PSTR("<aside class=gw-note>设备表记录较多，请核对设备地址并备份。最多恢复 250 条，实际容量还受存储空间限制。</aside>"));
+  }
+  WSContentSendRaw_P(PSTR("<section class=gw-records><header><div><h2>已加入设备 "));
+  WSContentSend_P(PSTR("<em id=gwTotal>%u</em></h2></div>"), count);
+  if (count) {
+    WSContentSendRaw_P(PSTR("<input id=gwFilter type=search placeholder='名称、型号、IEEE 或短地址' aria-label='搜索设备' autocomplete=off>"));
+  }
+  WSContentSendRaw_P(PSTR("<a href='/zl'>刷新</a><a class=gw-primary href='/zj'>设备加入</a></header>"));
+  if (pending) {
+    WSContentSend_P(PSTR("<p class=gw-wait role=status>另有 %u 条记录等待地址确认，暂未计入列表。网关会分批补查 IEEE，符合条件的空记录会自动清理。</p>"), pending);
+  }
+  if (!count) {
+    WSContentSendRaw_P(pending ? PSTR("<p class=gw-empty>正在核对设备身份，请稍后刷新。</p></section>") :
+      PSTR("<p class=gw-empty>还没有设备。打开「设备加入」后，可按设备说明开始配对。</p></section>"));
+    return;
+  }
+  WSContentSendRaw_P(PSTR("<form id=gwReview method=get action='/zl'><table><thead><tr><th>设备 / 型号</th><th>IEEE 地址</th><th>短地址</th>"
+    "<th>状态</th><th>电量</th><th>信号 LQI <a class=gw-q href='#gwSignal' aria-label='了解信号 LQI'>?</a></th>"
+    "<th>最近通信</th><th>操作</th></tr></thead><tbody>"));
+  static const char *const states[] = { "离线", "在线" };
+  for (const auto &d : zigbee_devices.getDevices()) {
+    if (!Gw03Listed(d)) { continue; }
+    char age[48], bat[12] = "—", lqi[8] = "—", pair[21];
+    uint32_t elapsed = Gw03Age(d);
+    unsigned presence = Gw03Presence(elapsed);
+    Gw03ReportAge(age, sizeof(age), elapsed);
+    snprintf_P(pair, sizeof(pair), PSTR("%08X%08X%04X"), (unsigned)(d.longaddr >> 32), (unsigned)d.longaddr, (unsigned)d.shortaddr);
+    if (d.validBatteryPercent()) { snprintf_P(bat, sizeof(bat), PSTR("%u%%"), (unsigned)d.batt_percent); }
+    if (d.validLqi()) { snprintf_P(lqi, sizeof(lqi), PSTR("%u"), (unsigned)d.lqi); }
+    const char *name = Gw03DisplayName(d);
+    WSContentSend_P(PSTR("<tr data-age=%u><td><b%s>%s</b><small>%s</small></td><td>0x%08X%08X</td><td>0x%04X</td>"),
+      (unsigned)elapsed, (name && name == d.friendlyName) ? " data-set" : "", name ? EscapeHTMLString(name).c_str() : "未命名设备",
+      d.modelId && *d.modelId ? EscapeHTMLString(d.modelId).c_str() : "—",
+      (unsigned)(d.longaddr >> 32), (unsigned)d.longaddr, (unsigned)d.shortaddr);
+    WSContentSend_P(PSTR("<td><span class='gw-pres p%u'>%s</span></td><td>%s</td><td>%s</td>%s</td>"
+      "<td><a class=gw-edit href='/zl?edit=%s'>改名</a><button type=submit name=review value='%s'>删除</button></td></tr>"),
+      presence, states[presence], bat, lqi, age, pair, pair);
+  }
+  WSContentSendRaw_P(PSTR("</tbody></table></form><p id=gwNone role=status class=gw-empty hidden>没有匹配的设备</p>"
+    "<footer><span id=gwFresh role=status>状态取自最近通信</span><a class=gw-help href='#gwSignal'>信号 LQI <span class=gw-q>?</span></a></footer></section>"
+    "<p class=gw-hint>近 5 分钟收到通信显示在线，满 5 分钟无通信或无记录显示离线。休眠设备也可能显示离线。</p>"));
+  Gw03Editor("");
+  WSContentSendRaw_P(PSTR("<dialog id=gwSignal aria-labelledby=gwLT><h2 id=gwLT>如何改善 Zigbee 信号</h2>"
+    "<p>LQI 是最近一跳的链路质量，数值通常越高越好。它不是 Wi-Fi 强度，也不代表整条路径。请比较同一设备多次通信的趋势。</p>"
+    "<h3>调整路由器</h3><p>2.4 GHz Wi-Fi 优先用 20 MHz 带宽，在 1、6、11 中选择较空闲且与 Zigbee 错开的信道。网关可优先接网线。</p>"));
+  const unsigned channel = Settings->zb_channel;
+  if (channel >= 11 && channel <= 26) {
+    WSContentSend_P(PSTR("<p class=gw-band>当前 Zigbee 信道 %u，频率 %u MHz。可先测试 Wi-Fi 信道 %u，再比较通信质量。</p>"),
+       channel, 2405 + (channel - 11) * 5, channel <= 17 ? 11U : 1U);
+  }
+  WSContentSendRaw_P(PSTR("<h3>改善覆盖</h3><p>网关与路由器分开放置，避开金属柜、微波炉和厚墙。门锁附近可加支持 Zigbee 路由的常供电插座或中继器。</p>"
+    "<p>已配对网络请勿直接切换 Zigbee 信道，部分设备可能失联。先调整位置或 Wi-Fi，再观察最近通信和拓扑。</p><a href='#gwReview'>知道了</a></dialog>"
+    "<script>(()=>{const d=eb('gwSignal');if(!d.showModal)return;"
+    "for(const a of document.querySelectorAll(\"a[href='#gwSignal']\"))a.onclick=e=>{try{d.showModal();e.preventDefault()}catch(_){}};"
+    "d.querySelector('a').onclick=e=>{if(d.open){e.preventDefault();d.close()}};"
+    "d.onclick=e=>{if(e.target===d){let r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()}}})();</script>"));
+  if (!busy) {
+    WSContentSendRaw_P(PSTR("<dialog id=gwConfirm hidden aria-labelledby=gwRemoveTitle><form method=post action='/zl'>"
+      "<h2 id=gwRemoveTitle>删除设备记录？</h2><p id=gwTarget></p>"
+      "<p>仅删除本地记录，不会让设备退网。再次上报时可能重新出现。</p>"
+      "<input type=hidden name=forget><div><button type=button>取消</button>"
+      "<button type=submit>确认删除</button></div></form></dialog>"
+      "<script>(()=>{const d=eb('gwConfirm');if(!d.showModal)return;const f=d.querySelector('form');"
+      "f.querySelector('button').onclick=()=>d.close();d.onclose=()=>d.hidden=true;"
+      "eb('gwReview').onsubmit=e=>{const b=e.submitter;if(!b||!b.value)return;"
+      "f.elements.forget.value=b.value;eb('gwTarget').textContent=b.closest('tr').querySelector('b').textContent"
+      "+' · 0x'+b.value.slice(0,16)+' · 0x'+b.value.slice(16);"
+      "try{d.hidden=false;d.showModal();e.preventDefault()}catch(_){d.hidden=true}};"
+      "window.addEventListener('pageshow',()=>{if(d.open)d.close()})})();</script>"));
+    Gw03GuardConfirm();
+  }
+  WSContentSendRaw_P(PSTR("<script>(()=>{const t=eb('gwReview').querySelector('tbody'),rows=Array.from(t.rows,r=>[r,[0,1,2].map(i=>r.cells[i].textContent.toLowerCase()).join(' ').replace(/[:-]/g,'')]);"
+    "eb('gwFilter').oninput=function(){let n=0,q=this.value.trim().toLowerCase().replace(/[:-]/g,'');for(let [r,k] of rows){r.hidden=!k.includes(q);if(!r.hidden)n++}eb('gwNone').hidden=!!n;eb('gwTotal').textContent=q?n+' / '+rows.length:n};"
+    "})();</script>"));
+  // Advance last-contact ages locally at the next minute boundary. Only the
+  // five-minute gateway snapshot below can report a new reception.
+  WSContentSendRaw_P(PSTR("<script>(()=>{const info=eb('gwFresh'),t=eb('gwReview').querySelector('tbody'),every=300000;"
+    "const age=a=>a>=4294967295?'—':a<60?'刚刚':a<3600?Math.floor(a/60)+' 分钟':a<86400?Math.floor(a/3600)+' 小时':Math.floor(a/86400)+' 天';"
+    "const rows=Array.from(t.rows,r=>[r.cells,+r.dataset.age]);let stamp=performance.now(),timer;"
+    "function draw(){clearTimeout(timer);if(document.hidden)return;let dt=performance.now()-stamp,wait=60000;"
+    "for(let [c,start] of rows){let ms=start*1000+dt,p=c[3].firstElementChild,s=+(ms<300000),label=age(ms/1000);"
+    "if(p.className!=='gw-pres p'+s){p.className='gw-pres p'+s;p.textContent=s?'在线':'离线'}"
+    "if(c[6].textContent!==label)c[6].textContent=label;"
+    "if(ms<3600000)wait=Math.min(wait,60000-ms%60000)}timer=setTimeout(draw,Math.ceil(wait))}"
+    "draw();document.addEventListener('visibilitychange',draw);if(!window.fetch)return;"
+    "let due=Date.now()+every,running=false;info.textContent='每 5 分钟更新 · 仅读取网关记录';"
+    "async function update(){if(running||document.hidden||Date.now()<due)return;"
+    "running=true;due=Date.now()+every;let ctl=window.AbortController?new AbortController():null,timeout=setTimeout(()=>{if(ctl)ctl.abort()},10000);"
+    "try{let res=await fetch('/zl?live=1',{cache:'no-store',signal:ctl?ctl.signal:undefined});if(!res.ok)throw Error();"
+    "let list=await res.json();"
+    "if(!Array.isArray(list)||list.length!==t.rows.length||list.some((v,k)=>t.rows[k].querySelector('button').value!==v[0])){info.textContent='设备列表有变化，请点刷新';return}"
+    "for(let k=0;k<list.length;k++){let [,,a,b,q]=list[k],c=t.rows[k].cells;rows[k][1]=a;"
+    "c[4].textContent=b<=100?b+'%':'—';c[5].textContent=q<255?q:'—'}"
+    "stamp=performance.now();draw();info.textContent='状态已更新 · 每 5 分钟复查'"
+    "}catch(_){info.textContent='更新失败，数据可能已过期，请刷新'}finally{clearTimeout(timeout);running=false}}"
+    "setInterval(update,15000);document.addEventListener('visibilitychange',update)})();</script>"));
+}
+
+static void Gw03JoinPanel(void) {
+  const uint32_t seconds = Gw03JoinSeconds();
+  WSContentSendRaw_P(PSTR("<main class=gw-join><section><h2>允许新设备加入</h2><p>仅在需要配对时开启，期间附近的 Zigbee 设备也可能加入。</p>"));
+  if (seconds) {
+    WSContentSend_P(PSTR("<strong id=gwSeconds>%u</strong><p>正在允许加入 · 剩余秒数</p>"), seconds);
+    WSContentSendRaw_P(PSTR("<form action='/zj' method=post><button class=bred name=join value=stop>停止加入</button></form>"
+      "<script>(()=>{const n=eb('gwSeconds'),end=Date.now()+1000*Number(n.textContent);n.parentNode.hidden=false;"
+      "let t=setInterval(()=>{let s=Math.ceil((end-Date.now())/1000);n.textContent=Math.max(0,s);"
+      "if(s<=0){clearInterval(t);location.replace('/zj')}},500)})();</script>"));
+  } else {
+    WSContentSendRaw_P(PSTR("<form action='/zj' method=post><button name=join value=start>允许加入 60 秒</button></form>"));
+  }
+  WSContentSendRaw_P(PSTR("</section><section><h2>操作步骤</h2><ol><li>把设备靠近网关，再点击允许加入。</li>"
+    "<li>按设备说明开启配对，等待设备指示灯变化。</li><li>打开设备列表检查新设备，完成后可提前停止加入。</li></ol>"
+    "<a href='/zl'>查看设备列表 →</a></section></main>"));
+}
+
+void HandleGw03Devices(void) {
+  if (!HttpCheckPriviledgedAccess()) { return; }
+  if (Web.state != HTTP_ADMIN || WifiIsInManagerMode()) { Webserver->send(403); return; }
+  const bool join = Webserver->uri() == F("/zj");
+  const uint32_t state = Gw03RadioState();
+  if (Webserver->method() == HTTP_POST) {
+    if (TasmotaGlobal.restart_flag || TasmotaGlobal.ota_state_flag) {
+      Webserver->send(409, "text/html; charset=utf-8", "<p>网关正在重启或升级，操作未执行。</p><a href='/zl'>返回设备列表</a>"); return;
+    }
+    if (!join && Webserver->args() == 2 && Webserver->arg(F("enable")) == F("yes") &&
+        Webserver->arg(F("board")) == F("v14")) {
+      if (state || TasmotaGlobal.uptime < 12 || !Gw03EnableBoard()) {
+        Webserver->send(409, "text/html; charset=utf-8", "<p>未更改配置。启动后请等待 12 秒，再核对当前模块及引脚。</p><a href='/zl'>返回设备管理</a>");
+      } else {
+        WebRestart(1);
+      }
+      return;
+    }
+    if (!join && Webserver->args() == 2 && Webserver->hasArg(F("rename")) && Webserver->hasArg(F("label"))) {
+      if (state != 3) { Webserver->send(409, "text/html; charset=utf-8", "<p>协调器尚未就绪，未改名。</p><a href='/zl'>返回设备管理</a>"); return; }
+      const char *next = Gw03Rename(Webserver->arg(F("rename")), Webserver->arg(F("label")));
+      Webserver->sendHeader(F("Location"), next);
+      Webserver->send(303);
+      return;
+    }
+    if (!join && Webserver->args() == 1 && Webserver->hasArg(F("forget"))) {
+      if (state != 3) {
+        Webserver->send(409, "text/html; charset=utf-8", "<p>协调器尚未就绪，未删除。</p><a href='/zl'>检查设备连接</a>");
+        return;
+      }
+      if (Gw03JoinSeconds() || zigbee.mapping_in_progress) {
+        Webserver->sendHeader(F("Location"), F("/zl?result=busy"));
+      } else {
+        const bool removed = Gw03Forget(Webserver->arg(F("forget")));
+        Webserver->sendHeader(F("Location"), removed ? F("/zl?result=removed") : F("/zl?result=changed"));
+      }
+      Webserver->send(303);
+      return;
+    }
+    if (!join) {
+      Webserver->send(400, "text/html; charset=utf-8", "<p>请求不完整，操作未执行。</p><a href='/zl'>重新选择设备</a>"); return;
+    }
+    const String action = Webserver->arg(F("join"));
+    if (Webserver->args() != 1 || (action != F("start") && action != F("stop"))) {
+      Webserver->send(400, "text/plain; charset=utf-8", "无效的加入请求"); return;
+    }
+    if (state == 3 && ((action == F("start")) != (Gw03JoinSeconds() > 0))) {
+      char cmd[] = "ZbPermitJoin 1";
+      if (action == F("stop")) { cmd[sizeof(cmd)-2] = '0'; }
+      ExecuteWebCommand(cmd);
+    }
+    Webserver->sendHeader(F("Location"), F("/zj"));
+    Webserver->send(303);
+    return;
+  }
+  if (Webserver->method() != HTTP_GET) { Webserver->send(405); return; }
+  if (!join && Webserver->args() == 1 && Webserver->arg(F("live")) == F("1")) {
+    if (state != 3) { Webserver->send(409); return; }
+    Gw03Live();
+    return;
+  }
+  if (!WSContentStart_P(join ? PSTR("设备加入") : PSTR("设备列表"))) { return; }
+  WSContentSendStyle();
+  if (state < 3) {
+    Gw03RadioNotice(state);
+  } else {
+    WSContentSend_P(PSTR("<div class=gw-bridge><b>协调器已连接</b><span>EZSP v8</span><span>信道 %u</span>"
+      "<a href='/zbm'>网络拓扑 →</a></div>"), (unsigned)Settings->zb_channel);
+    if (join) { Gw03JoinPanel(); }
+    else { Gw03DeviceRows(); }
+  }
+  WSContentStop();
+}
+#endif
 
 // Web handler to refresh the map, the redirect to show map
 void ZigbeeMapRefresh(void) {
@@ -2513,6 +2992,10 @@ void ZigbeeShowMap(void) {
 \*********************************************************************************************/
 
 bool Xdrv23(uint32_t function) {
+#ifdef FIRMWARE_ZB_GW03
+  // A pending local edit may outlive the coordinator connection.
+  if (function == FUNC_SAVE_BEFORE_RESTART) { zigbee_devices.gw03FlushPending(); }
+#endif
   if (TasmotaGlobal.gpio_optiona.enable_ccloader) { return false; }
 
   bool result = false;
@@ -2522,6 +3005,11 @@ bool Xdrv23(uint32_t function) {
 
   if (zigbee.active) {
     switch (function) {
+#if defined(FIRMWARE_ZB_GW03) && defined(USE_WEBSERVER)
+      case FUNC_EVERY_SECOND:
+        if (Gw03RadioState() == 3) { zigbee_devices.gw03Maintenance(); }
+        break;
+#endif
       case FUNC_EVERY_50_MSECOND:
         if (!zigbee.init_phase) {
           zigbee_devices.runTimer();

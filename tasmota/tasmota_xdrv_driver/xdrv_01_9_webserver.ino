@@ -63,7 +63,23 @@ const uint16_t HTTP_OTA_RESTART_RECONNECT_TIME = 10000;  // milliseconds - Allow
 #include "TasmotaWebServer.h"
 #include <DNSServer.h>
 
-#ifdef USE_UNISHOX_COMPRESSION
+#ifdef ZB_GW03_UI
+// Inline 32x32 SVG of the gateway mark. Also used by the standalone bookmark page.
+#define GW03_FAVICON "<link rel=icon type='image/svg+xml' href='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHBhdGggZmlsbD0iIzE2NzdmZiIgZD0iTTE2IDAgMzAgOFYyNEwxNiAzMiAyIDI0VjhaIi8+PHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIzIiBkPSJNNyAxMmw5LTUgOSA1TTcgMThsOS01IDkgNU03IDI0bDktNSA5IDUiLz48L3N2Zz4='>"
+#endif
+
+#if defined(ZB_GW03_UI) && !defined(FIRMWARE_MINIMAL)
+// Keep the three arguments and script helpers in sync with HTTP_HEADER1_ES6.h.
+const char HTTP_HEADER1[] PROGMEM =
+  "<!DOCTYPE html><html lang=\"%s\" class=\"\"><head><meta charset='utf-8'>"
+  "<meta name=viewport content='width=device-width,initial-scale=1'>"
+  GW03_FAVICON
+  "<title>%s %s</title><script>var x=null,lt,to,tp,pc='';"
+  "eb=s=>document.getElementById(s);"
+  "qs=s=>document.querySelector(s);"
+  "sp=i=>eb(i).type=(eb(i).type==='text'?'password':'text');"
+  "wl=f=>window.addEventListener('load',f);";
+#elif defined(USE_UNISHOX_COMPRESSION)
   #include "./html_compressed/HTTP_HEADER1_ES6.h"
 #else
   #include "./html_uncompressed/HTTP_HEADER1_ES6.h"
@@ -241,8 +257,32 @@ const char HTTP_SCRIPT_INFO_END[] PROGMEM =
 #if defined(ZB_GW03_UI) && !defined(FIRMWARE_MINIMAL)
   #ifdef USE_UNISHOX_COMPRESSION
     #include "./html_compressed/HTTP_HEAD_STYLE_GW03.h"
+    #include "./html_compressed/HTTP_HEAD_STYLE_GW03_MENU.h"
+    #include "./html_compressed/HTTP_HEAD_STYLE_GW03_HOME.h"
+    #include "./html_compressed/HTTP_HEAD_STYLE_GW03_DEVICES.h"
+    #include "./html_compressed/HTTP_HEAD_STYLE_GW03_RECORDS.h"
+    #include "./html_compressed/HTTP_HEAD_STYLE_GW03_RECORDUI.h"
+    #include "./html_compressed/HTTP_HEAD_STYLE_GW03_FORMS.h"
+    #include "./html_compressed/HTTP_HEAD_STYLE_GW03_PANEL.h"
+    #include "./html_compressed/HTTP_HEAD_STYLE_GW03_WIFI.h"
+    #include "./html_compressed/HTTP_HEAD_STYLE_GW03_EDIT.h"
+    #include "./html_compressed/HTTP_HEAD_STYLE_GW03_LAYOUT.h"
+    #include "./html_compressed/HTTP_HEAD_STYLE_GW03_MQTT.h"
+    #include "./html_compressed/HTTP_HEAD_STYLE_GW03_TOOLS.h"
   #else
     #include "./html_uncompressed/HTTP_HEAD_STYLE_GW03.h"
+    #include "./html_uncompressed/HTTP_HEAD_STYLE_GW03_MENU.h"
+    #include "./html_uncompressed/HTTP_HEAD_STYLE_GW03_HOME.h"
+    #include "./html_uncompressed/HTTP_HEAD_STYLE_GW03_DEVICES.h"
+    #include "./html_uncompressed/HTTP_HEAD_STYLE_GW03_RECORDS.h"
+    #include "./html_uncompressed/HTTP_HEAD_STYLE_GW03_RECORDUI.h"
+    #include "./html_uncompressed/HTTP_HEAD_STYLE_GW03_FORMS.h"
+    #include "./html_uncompressed/HTTP_HEAD_STYLE_GW03_PANEL.h"
+    #include "./html_uncompressed/HTTP_HEAD_STYLE_GW03_WIFI.h"
+    #include "./html_uncompressed/HTTP_HEAD_STYLE_GW03_EDIT.h"
+    #include "./html_uncompressed/HTTP_HEAD_STYLE_GW03_LAYOUT.h"
+    #include "./html_uncompressed/HTTP_HEAD_STYLE_GW03_MQTT.h"
+    #include "./html_uncompressed/HTTP_HEAD_STYLE_GW03_TOOLS.h"
   #endif
 #endif
 
@@ -284,42 +324,116 @@ const char HTTP_HEAD_STYLE3_MINIMAL[] PROGMEM =
 
 #ifdef ZB_GW03_UI
 const char HTTP_GW03_HEAD[] PROGMEM =
-  "</style></head><body><div class=gw><div class=gw-head>"
+  "</style></head><body class='%s'><div class=gw><div class=gw-head>"
   "<noscript>%s</noscript>"
-  "<svg aria-hidden='true' viewBox='0 0 32 32' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round'>"
-  "<rect x='4' y='18' width='24' height='10' rx='3'/><path d='M9 23h1m4 0h1m6 0h2M7 8q9-8 18 0m-14 4q5-5 10 0M16 15h.1'/></svg>"
-  "<h3>%s</h3><h2>%s</h2><small>v%s</small>"
-  "<svg class=gw-mesh aria-hidden='true' viewBox='0 0 300 130' fill='none' stroke='currentColor'>"
-  "<circle cx='188' cy='65' r='42'/><circle cx='188' cy='65' r='77'/><circle cx='188' cy='65' r='110'/>"
-  "<path d='M34 130 131 14 188 65 253 106 290 24 188 65 120 101 72 18'/>"
-  "<g fill='white'><circle cx='131' cy='14' r='4'/><circle cx='120' cy='101' r='4'/><circle cx='253' cy='106' r='4'/>"
-  "<circle cx='188' cy='65' r='7'/><circle cx='290' cy='24' r='3'/></g></svg>";
+  "<span class=gw-logo><svg aria-hidden=true viewBox='0 0 36 36' fill=none stroke=currentColor stroke-width=2 stroke-linejoin=round stroke-linecap=round>"
+  "<path d='M18 2 32 10V26L18 34 4 26V10Z M11 14l7-4 7 4m-14 5 7-4 7 4m-14 5 7-4 7 4'/></svg></span>"
+  "<h1>%s</h1><span class=gw-name><span>%s</span><b>%s</b></span>";
+
+const char HTTP_GW03_FIND[] PROGMEM =
+  "<details class=gw-find id=gwFind><summary aria-label='快速查找页面'>"
+  "<svg viewBox='0 0 24 24' aria-hidden=true><circle cx=10 cy=10 r='7'/><path d='m15 15 6 6'/></svg>"
+  "<span>快速查找</span><kbd>Ctrl K</kbd></summary>"
+  "<article><input type=search aria-label='搜索功能' placeholder='输入功能名称' autocomplete=off>";
+
+const char HTTP_GW03_FIND_END[] PROGMEM =
+  "<p role=status hidden>没有匹配的页面</p></article></details>"
+  "<script>(()=>{const d=eb('gwFind'),i=d.querySelector('input'),a=d.querySelectorAll('a'),s=d.querySelector('summary');"
+  "document.addEventListener('DOMContentLoaded',()=>{let t=document.querySelector('.gw-tabs [aria-current]');if(t){let p=t.parentElement;p.scrollLeft=t.offsetLeft-(p.clientWidth-t.offsetWidth)/2}});"
+  "i.oninput=()=>{let n=0,q=i.value.toLowerCase().replace(/[- ]/g,'');for(let x of a){x.hidden=!(x.textContent+(x.getAttribute('href')==='/wi'?'wifi':x.getAttribute('href')==='/zl'?'zigbee设备管理':'')).toLowerCase().replace(/[- ]/g,'').includes(q);if(!x.hidden)n++}"
+  "d.querySelector('p').hidden=!!n};"
+  "d.ontoggle=()=>{if(d.open){i.value='';i.oninput();i.focus()}};"
+  "if((navigator.platform||'').includes('Mac'))d.querySelector('kbd').textContent='⌘ K';"
+  "document.addEventListener('keydown',e=>{"
+  "if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!e.target.matches('input,select,textarea,[contenteditable]')){e.preventDefault();d.open=!d.open}"
+  "if(d.open&&e.key==='Escape'){d.open=false;s.focus()}"
+  "if(e.target===i&&e.key==='Enter'&&!e.isComposing){e.preventDefault();let x=d.querySelector('a:not([hidden])');if(x)x.click()}});"
+  "document.addEventListener('click',e=>{if(!d.contains(e.target))d.open=false;"
+  "if(!e.target.closest('.gw-rail a,.gw-tabs a,.gw-find a,.gw-up'))return;"
+  "if(typeof gwLeave==='function'&&!gwLeave())e.preventDefault();"
+  "if(Array.from(document.querySelectorAll('.gw-mqtt input')).some(x=>x.type==='checkbox'?x.checked!==x.defaultChecked:x.value!==x.defaultValue)"
+  "&&!confirm('尚未保存 MQTT 设置，确定离开吗？'))e.preventDefault()});"
+  "})();</script>";
+
+const char HTTP_GW03_RAIL_LINK[] PROGMEM =
+  "<a href='%s'%s><svg aria-hidden=true viewBox='0 0 24 24'><path d='%s'/></svg>%s</a>";
+
+const char HTTP_GW03_TAB_LINK[] PROGMEM =
+  "<a href='%s'%s>%s</a>";
 
 const char HTTP_GW03_SETUP[] PROGMEM =
-  "<article class=gw-guide><small>1 / 3</small><h2>选择 Wi-Fi</h2>"
-  "<p>请选择路由器的 2.4 GHz 网络。手机提示无法上网时，请选择「继续连接」。</p></article>";
+  "<header class=gw-title><h1>连接 Wi-Fi</h1><small>第 1 步，共 3 步</small></header>"
+  "<p class=gw-tip>选择 2.4 GHz 网络。手机提示无法上网时，请选择「继续连接」。</p>";
 
 const char HTTP_GW03_EDIT[] PROGMEM =
-  "<article class=gw-guide><h2>无线网络</h2><p>仅支持 2.4 GHz。更换网络时请填写对应密码。保留星号可沿用原密码，清空会删除密码。保存后网关将重启。</p></article>";
+  "<header class=gw-title><a href='/cn' onclick='return gwLeave()'>设置</a><h1>无线网络</h1><small class='%s'>%s</small></header>";
 
 const char HTTP_GW03_FAILED[] PROGMEM =
-  "<p class=gw-warn role=alert><b>连接未成功</b><br>请核对网络名称和密码，确认路由器已开启 2.4 GHz 和自动分配地址，再试一次。</p>";
+  "<p class=gw-warn role=alert><b>连接未成功</b>　请核对密码，确认路由器已开启 2.4 GHz 和自动分配地址。</p>";
+
+const char HTTP_GW03_LIST[] PROGMEM =
+  "<main class=gw-network><section class=gw-wifi aria-labelledby=near>"
+  "<header><h2 id=near>附近的 Wi-Fi</h2>"
+  "<a href='/wi?scan=' onclick='return gwLeave()'>"
+  "<svg viewBox='0 0 24 24' aria-hidden=true><path d='M20 10a8 8 0 1 0-1 7M20 4v6h-6'/></svg>重新扫描</a></header>"
+  "<p>仅支持 2.4 GHz，点选网络即可填入名称</p><article>";
+
+const char HTTP_GW03_AP[] PROGMEM =
+  "<button type=button class='gw-ap %s' aria-pressed=false onclick='gwPick(this)'>"
+  "<svg viewBox='0 0 24 24' aria-hidden=true><path d='M2 8q10-9 20 0'/><path d='M5 12q7-6 14 0'/>"
+  "<path d='M8 16q4-3.5 8 0M12 20h.01'/></svg>"
+  "<span><b>%s</b><small>%s · 信道 %d · %d dBm</small></span>%s</button>";
 
 const char HTTP_GW03_FORM[] PROGMEM =
-  "<fieldset class=gw-form><form method='post' action='/wi'>"
-  "<label for=s1>Wi-Fi 名称</label><input id='s1' name='s1' value=\"%s\" required autocapitalize=off spellcheck=false placeholder='点选上方网络，或手动输入'>"
-  "<label for=p1>Wi-Fi 密码</label><input id='p1' name='p1' type='password' autocomplete='new-password' placeholder='开放网络可留空'>"
-  "<label><input type='checkbox' onclick='sp(\"p1\")'>显示密码</label>"
-  "<button name='save' value='1' type='submit'>连接 Wi-Fi</button></form></fieldset>";
+  "<section class=gw-form><form method='post' action='/wi' onsubmit='return gwCheck(this)'>"
+  "<header><h2>连接信息</h2><button type=button class=gw-link onclick='gwManual()'>手动输入</button></header>"
+  "<label for=s1>网络名称</label><input id=s1 name=s1 value=\"%s\" required autocapitalize=off spellcheck=false placeholder='选择或输入 Wi-Fi 名称'>"
+  "<label for=p1>Wi-Fi 密码</label><span class=gw-pass>"
+  "<input id=p1 name=p1 type=password autocomplete=new-password placeholder='开放网络可留空'>"
+  "<button type=button aria-controls=p1 onclick='gwEye(this)'>显示</button></span>"
+  "<footer><button type=submit name=save value=1>连接 Wi-Fi</button></footer></form></section>";
 
 const char HTTP_GW03_STATION[] PROGMEM =
-  "<fieldset class=gw-form><form method='post' action='/wi'>"
-  "<label for=s1>网络名称</label><input id='s1' value=\"%s\" autocapitalize=off spellcheck=false placeholder='点选上方网络，或手动输入'>"
-  "<label for=p1>Wi-Fi 密码</label><input id='p1' type='password' value='" D_ASTERISK_PWD "' autocomplete='new-password'>"
-  "<label for=s2>备用网络名称（选填）</label><input id='s2' value=\"%s\" autocapitalize=off spellcheck=false placeholder='备用 Wi-Fi'>"
-  "<label for=p2>备用网络密码</label><input id='p2' type='password' value='" D_ASTERISK_PWD "' autocomplete='new-password'>"
-  "<label for=h>网关主机名</label><input id='h' value=\"%s\" autocapitalize=off spellcheck=false>"
-  "<label><input type='checkbox' onclick='sp(\"p1\");sp(\"p2\")'>显示新输入的密码</label>";
+  "<section class=gw-form><form method='post' action='/wi' onsubmit='return gwCheck(this)'>"
+  "<header><h2>连接信息</h2><button type=button class=gw-link onclick='gwManual()'>手动输入</button></header>"
+  "<label for=s1>网络名称</label><input id=s1 name=s1 value=\"%s\" autocapitalize=off spellcheck=false placeholder='选择或输入 Wi-Fi 名称'>"
+  "<label for=p1>Wi-Fi 密码</label><span class=gw-pass>"
+  "<input id=p1 name=p1 type=password value=\"%s\" autocomplete=new-password placeholder='开放网络可留空'>"
+  "<button type=button aria-controls=p1 onclick='gwEye(this)'>显示</button></span>"
+  "<small>不修改则保留原密码，清空会删除密码。</small>"
+  "<details id=advanced><summary>高级设置<small>备用网络、主机名</small></summary>"
+  "<label for=s2>备用网络名称（选填）</label><input id=s2 name=s2 value=\"%s\" list=otherwifi autocapitalize=off spellcheck=false placeholder='选择或输入备用 Wi-Fi'>"
+  "<datalist id=otherwifi></datalist><label for=p2>备用网络密码</label><span class=gw-pass>"
+  "<input id=p2 name=p2 type=password value=\"%s\" autocomplete=new-password placeholder='开放网络可留空'>"
+  "<button type=button aria-controls=p2 onclick='gwEye(this)'>显示</button></span>"
+  "<label for=h>网关主机名</label><input id=h name=h value=\"%s\" autocapitalize=off spellcheck=false>";
+
+const char HTTP_GW03_SAVE[] PROGMEM =
+  "</details><footer><a href='/cn' onclick='return gwLeave()'>取消</a>"
+  "<button name=save value=1 type=submit>保存并重启</button></footer></form></section>";
+
+// Selecting a network previews the edit only. Never send credentials during a scan.
+const char HTTP_GW03_WIFI_SCRIPT[] PROGMEM =
+  "function gwRows(){return document.querySelectorAll('.gw-ap')}"
+  "function gwMark(){gwRows().forEach(b=>b.setAttribute('aria-pressed',b.querySelector('b').textContent===eb('s1').value))}"
+  "function gwPick(b){let s=eb('s1');s.value=b.querySelector('b').textContent;gwMark();eb('p1').focus()}"
+  "function gwManual(){let s=eb('s1');s.focus();s.select()}"
+  "function gwEye(b){let p=eb(b.getAttribute('aria-controls')),show=p.type==='password';"
+    "p.type=show?'text':'password';b.textContent=show?'隐藏':'显示'}"
+  "function gwLeave(){return !Array.from(document.querySelectorAll('.gw-form input')).some(i=>i.value!==i.defaultValue)||confirm('尚未保存，确定放弃修改吗？')}"
+  "function gwCheck(f){"
+    "if(eb('advanced')){for(let i of [1,2]){let s=eb('s'+i),p=eb('p'+i),keep=p.value==='****'&&p.defaultValue===p.value;"
+      "if(p.value&&!keep&&p.value.length<5){if(i===2)eb('advanced').open=true;p.focus();alert('密码过短，请重新输入');return false}"
+      "if(s.value&&s.value!==s.defaultValue&&keep&&!confirm('网络名称已更改，确定沿用原密码吗？')){if(i===2)eb('advanced').open=true;p.focus();return false}"
+      "if((!s.value&&s.defaultValue||!p.value&&p.defaultValue)&&!confirm('将清除网络 '+i+' 的名称或密码，确定继续吗？'))return false"
+    "}}"
+    "if(f.dataset.busy)return false;f.dataset.busy=1;let b=f.querySelector('[type=submit]');"
+    "b.textContent=eb('advanced')?'正在保存…':'正在连接…';b.setAttribute('aria-disabled','true');return true}"
+  "wl(()=>{if(!eb('s1'))return;gwMark();eb('s1').addEventListener('input',gwMark);"
+    "if(eb('otherwifi'))gwRows().forEach(b=>eb('otherwifi').appendChild(new Option(b.querySelector('b').textContent)));"
+    "for(let id of ['p1','p2']){let p=eb(id);if(p)p.addEventListener('focus',()=>{if(p.value==='****')p.select()})}});"
+  "window.addEventListener('pageshow',e=>{if(e.persisted&&eb('s1')){let f=eb('s1').form,b=f.querySelector('[type=submit]');"
+    "delete f.dataset.busy;b.removeAttribute('aria-disabled');b.textContent=eb('advanced')?'保存并重启':'连接 Wi-Fi';gwMark()}});";
 
 const char HTTP_GW03_TRY[] PROGMEM =
   "<article class='gw-guide gw-result'><small>2 / 3</small><h2>正在连接 Wi-Fi</h2>"
@@ -339,8 +453,18 @@ const char HTTP_GW03_RETRY[] PROGMEM =
   "<article class='gw-guide gw-result'><h2>已保存，连接尚未确认</h2>"
   "<p>网关将重启并重试。请稍后在路由器的设备列表中查看网关地址。若找不到，可接入网线再检查 Wi-Fi 设置。</p></article>";
 
+const char HTTP_GW03_SHORTCUTS[] PROGMEM =
+  "<nav aria-label=网关管理><h3>常用操作</h3>"
+  "<a href='/cn'>系统设置</a><a href='/in'>设备信息</a><a href='/mn'>管理工具</a><a href='/up'>固件升级</a>";
+
 const char HTTP_GW03_STATUS[] PROGMEM =
-  "<div class=gw-state><span class='%s'>%s</span><span class='%s'>MQTT %s</span><span>可用内存 %u KB</span></div>";
+  "<div class=gw-state>"
+  "<span class='%s'>网络状态<b>%s</b></span>"
+  "<span class='%s'>MQTT 服务<b>%s</b></span>"
+  "<span>可用内存<b>%u <small>KB</small></b></span>"
+  "<span>运行时间<b>%u <small>天</small> %02u:%02u</b></span>"
+  "</div>";
+
 #endif
 
 const char HTTP_MENU_HEAD[] PROGMEM =
@@ -415,14 +539,34 @@ const char HTTP_FORM_LOG[] PROGMEM =
 const char HTTP_FORM_OTHER[] PROGMEM =
   "<p><input id='t1' placeholder=\"" D_TEMPLATE "\" value='%s'></p>"  // We need ' apostrophe here as the template contains " quotation mark
   "<p><label><input id='t2' type='checkbox'%s><b>" D_ACTIVATE "</b></label></p>"
+#ifdef ZB_GW03_UI
+  "<button type=button id=gwModel class=gw-load-board data-tmpl='" USER_TEMPLATE "' "
+  "onclick='if(confirm(\"仅适用于已确认的 ZB-GW03 V1.4。将替换上方模板内容，保存并重启后生效。请先备份。\")){"
+    "eb(\"t1\").value=this.dataset.tmpl;eb(\"t2\").checked=true;this.textContent=\"已填入，请核对后保存\"}'>填入 ZB-GW03 V1.4 模板</button>"
+  "<small>请先核对硬件版本。填入后需单独保存，未确认型号时请保留原设置。</small>"
+#endif
   "</fieldset>"
   "<br>"
+#ifdef ZB_GW03_UI
+  "<label for=wp><b>" D_WEB_ADMIN_PASSWORD "</b></label>"
+  "<label class=gw-reveal><input type=checkbox onclick='sp(\"wp\")'>显示输入</label>"
+  "<input id=wp name=wp type=password autocomplete=new-password value='" D_ASTERISK_PWD "'>"
+  "<small>管理账号 admin。保留星号沿用原密码，清空后取消网页密码。</small><br>"
+#else
   "<label><b>" D_WEB_ADMIN_PASSWORD "</b><input type='checkbox' onclick='sp(\"wp\")'></label><br><input id='wp' type='password' placeholder=\"" D_WEB_ADMIN_PASSWORD "\" value=\"" D_ASTERISK_PWD "\"><br>"
+#endif
   "<br>"
   "<label><input id='b3' type='checkbox'%s><b>" D_HTTP_API_ENABLE "</b></label><br>"
   "<label><input id='b1' type='checkbox'%s><b>" D_MQTT_ENABLE "</b></label><br>"
   "<br>"
+#ifdef ZB_GW03_UI
+  "</section><section><h2>设备标识</h2>"
+#endif
+#ifdef ZB_GW03_UI
+  "<label for=dn><b>" D_DEVICE_NAME "</b> (%s)</label><br><input id=dn name=dn placeholder='" FRIENDLY_NAME "' value=\"%s\"><br>"
+#else
   "<label><b>" D_DEVICE_NAME "</b> (%s)</label><br><input id='dn' placeholder=\"\" value=\"%s\"><br>"
+#endif
   "<br>";
 
 const char HTTP_FORM_END[] PROGMEM =
@@ -434,7 +578,12 @@ const char HTTP_DIV_F1_BLOCK[] PROGMEM =
   "<div id='f1' name='f1' style='display:block;'>";
 
 const char HTTP_FORM_UPG[] PROGMEM =
+#ifdef ZB_GW03_UI
+  "<label for=o><b>固件网址</b></label><br><input id=o name=o type=url required pattern='https?://.+' "
+  "autocomplete=off placeholder='手动输入完整的固件网址' value=\"%s\"><br>"
+#else
   "<br><b>" D_OTA_URL "</b><br><input id='o' placeholder=\"OTA_URL\" value=\"%s\"><br>"
+#endif
   "<br><button type='submit'>" D_START_UPGRADE "</button></form>"
   "</fieldset><br><br>";
 
@@ -443,6 +592,9 @@ const char HTTP_FORM_RST_UPG[] PROGMEM =                  // ESP8266 or ESP32 du
   "<br><input type='file' name='u2'><br>"
   "<br><button type='submit' "
   "onclick='"
+#ifdef ZB_GW03_UI
+    "if(!this.form.u2.files.length){alert(\"请先选择要上传的文件\");return false;}"
+#endif
     "eb(\"f1\").style.display=\"none\";"                  // Disable display of form f1
     "eb(\"f2\").style.display=\"block\";"                 // Enable display of D_UPLOAD_STARTED
     "this.form.action+=this.form[\"u2\"].files[0].size;"  // Set return file size
@@ -458,6 +610,9 @@ const char HTTP_FORM_RST_UPG_FCT[] PROGMEM =              // ESP32 safeboot part
   "<br><input type='file' name='u2'><br>"
   "<br><button type='submit' "
   "onclick='"
+#ifdef ZB_GW03_UI
+    "if(!this.form.u2.files.length){alert(\"请先选择要上传的文件\");return false;}"
+#endif
     "eb(\"f1\").style.display=\"none\";"                  // Disable display of form f1
     "var fs=this.form[\"u2\"].files[0].size;"             // Retreive file size of requested file
     "eb((fs>900000)?\"f3\":\"f2\").style.display=\"block\";"  // Enable display of either D_UPLOAD_FACTORY or D_UPLOAD_STARTED based on arbitrary file size of 900k
@@ -498,6 +653,12 @@ const char HTTP_TABLE100[] PROGMEM =
 
 const char HTTP_COUNTER[] PROGMEM =
   "<br><div id='t' style='text-align:center;'></div>";
+
+#ifdef ZB_GW03_UI
+const char HTTP_GW03_END[] PROGMEM =
+  "<footer class=gw-credit>Tasmota .<a href='https://github.com/arendst/Tasmota' target='_blank' rel=noopener>Theo Arends</a></footer>"
+  "</div></body></html>";
+#endif
 
 const char HTTP_END[] PROGMEM =
   "<p></p><div style='text-align:right;font-size:11px;'><hr><a href='https://github.com/arendst/Tasmota' target='_blank' style='color:#aaa;'>Tasmota %s %s " D_BY " Theo Arends</a></div>"
@@ -671,6 +832,12 @@ typedef struct WebServerDispatch_t {
   void (*handler)(void);
 } WebServerDispatch_t;
 
+#ifdef ZB_GW03_UI
+void HandleGw03Devices(void);
+uint32_t Gw03RadioState(void);
+uint32_t Gw03ZbFault(void);
+#endif
+
 const WebServerDispatch_t WebServerDispatch[] PROGMEM = {
   { "",   HTTP_ANY, HandleRoot },
   { "up", HTTP_ANY, HandleUpgradeFirmware },
@@ -686,6 +853,10 @@ const WebServerDispatch_t WebServerDispatch[] PROGMEM = {
   { "cm", HTTP_ANY, HandleHttpCommand },
 #ifndef FIRMWARE_MINIMAL
   { "cn", HTTP_ANY, HandleConfiguration },
+#ifdef ZB_GW03_UI
+  { "zl", HTTP_ANY, HandleGw03Devices },
+  { "zj", HTTP_ANY, HandleGw03Devices },
+#endif
   { "md", HTTP_ANY, HandleModuleConfiguration },
   { "wi", HTTP_ANY, HandleWifiConfiguration },
   { "lg", HTTP_ANY, HandleLoggingConfiguration },
@@ -881,6 +1052,26 @@ bool WebAuthenticate(void) {
 
 /*-------------------------------------------------------------------------------------------*/
 
+#ifdef ZB_GW03_UI
+static void Gw03BookmarkHelp(void) {
+  if (Web.state != HTTP_ADMIN || Webserver->method() != HTTP_GET || Webserver->args()) { return; }
+  const String path = Webserver->uri();
+  const bool settings = path == F("/cn");
+  if (!settings && path != F("/wi") && path != F("/mq") && path != F("/co") &&
+      path != F("/up") && path != F("/zl") && path != F("/zj")) { return; }
+  String page = F("<!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+    GW03_FAVICON
+    "<title>网关管理</title><style>body{margin:10vh auto;max-width:32em;padding:20px;font:16px/1.7 system-ui;background:#f5f8fa;color:#17233d}"
+    "a{display:inline-block;background:#087e66;color:white;text-decoration:none;padding:9px 16px;border-radius:8px;margin:0 10px 10px 0}</style>"
+    "<h2>打开网关设置</h2><p>此链接缺少网关页面来源。请从下方进入，若仍无法打开，请回到网关首页使用导航。</p><a href='");
+  page += path;  // Exact fixed destinations above, never include user arguments.
+  page += F("'>继续打开</a><a href='/'>网关首页</a>");
+  if (settings) { page += F("<p><a href='/wi'>无线网络</a><a href='/mq'>MQTT 设置</a><a href='/co'>其他设置</a></p>"); }
+  Webserver->sendHeader(F("Cache-Control"), F("no-store"));
+  Webserver->send(403, "text/html; charset=utf-8", page);
+}
+#endif
+
 bool HttpCheckPriviledgedAccess(bool autorequestauth = true) {
   if (HTTP_USER == Web.state) {
     HandleRoot();
@@ -911,6 +1102,15 @@ bool HttpCheckPriviledgedAccess(bool autorequestauth = true) {
       }
 #endif  // USE_ETHERNET
     }
+#ifdef ZB_GW03_UI
+    if (autorequestauth && Webserver->uri() == F("/zl") &&
+        (Webserver->method() == HTTP_POST || Webserver->args())) {
+      // Never replay an action for a missing or rejected source.
+      Webserver->send(403, "text/html; charset=utf-8",
+        "<meta name=viewport content='width=device-width,initial-scale=1'><p>无法核对请求来源，请返回网关查看当前设备列表。</p>"
+        "<a href='/zl'>返回设备列表</a>");
+    } else if (autorequestauth && !referer.length()) { Gw03BookmarkHelp(); }
+#endif
     AddLog(LOG_LEVEL_INFO, PSTR(D_LOG_HTTP "Referer '%s' denied. Use 'SO128 1' for HTTP API commands. 'Webpassword' is recommended."), referer.c_str());
     return false;
   } else {
@@ -1070,6 +1270,97 @@ void WSContentSend_PD(const char* formatP, ...) {  // Content send snprintf_P ch
 
 /*-------------------------------------------------------------------------------------------*/
 
+#if defined(ZB_GW03_UI) && !defined(FIRMWARE_MINIMAL)
+static String Gw03DisplayName(void) {
+  return SettingsTextEscaped(SET_DEVICENAME);
+}
+
+// Only firmware-owned destinations belong here. Do not expose command, upload,
+// reset, download or pairing endpoints as navigation links. The last group
+// consists of optional pages reached through the existing driver menus.
+struct Gw03View {
+  const char *uri;
+  const char *label;
+  uint8_t group;
+  const char *rail;
+  const char *icon;
+};
+static const Gw03View gw03_views[] = {
+  { "/", "运行状态", 0, "概览", "M3 3h7v8H3zM14 3h7v5h-7zM3 15h7v6H3zM14 12h7v9h-7z" },
+  { "/in", "设备信息", 0, "", "" },
+  { "/zl", "设备列表", 5, "设备管理", "M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0M10 4a2 2 0 1 0 4 0 2 2 0 1 0-4 0M2 19a2 2 0 1 0 4 0 2 2 0 1 0-4 0M18 19a2 2 0 1 0 4 0 2 2 0 1 0-4 0M12 6v3m-2 5-4.5 4m8.5-4 4.5 4" },
+  { "/zj", "设备加入", 5, "", "" },
+  { "/wi", "无线网络", 1, "Wi-Fi", "M2 8q10-9 20 0M5 12q7-6 14 0M8 16q4-3.5 8 0M12 20h.1" },
+  { "/mq", "MQTT 设置", 1, "MQTT", "M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4" },
+  { "/cn", "全部设置", 2, "设置", "M3 7h4m5 0h9M3 17h9m5 0h4M7 4h5v6H7zM12 14h5v6h-5z" },
+  { "/md", "模块设置", 2, "", "" },
+  { "/tp", "模板配置", 2, "", "" },
+  { "/lg", "日志设置", 2, "", "" },
+  { "/co", "其他设置", 2, "", "" },
+  { "/mn", "管理工具", 3, "工具", "M3 4h18v16H3zM7 9l3 3-3 3m6 0h4" },
+  { "/cs", "命令控制台", 3, "", "" },
+  { "/up", "固件升级", 4, "维护", "M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6" },
+  { "/rs", "还原配置", 4, "", "" },
+  { "/zbm", "Zigbee 拓扑", 5, "", nullptr },
+  { "/tm", "定时任务", 2, "", nullptr },
+  { "/dm", "Domoticz 设置", 2, "", nullptr },
+  { "/bc", "Berry 控制台", 3, "", nullptr },
+  { "/ufsd", "文件管理", 3, "", nullptr },
+  { "/ufse", "编辑文件", 3, "", nullptr },
+  { "/ext", "扩展管理", 3, "", nullptr },
+  { "/ac", "自动配置", 3, "", nullptr }
+};
+static const char* const gw03_titles[] = { "网关概览", "网络连接", "系统设置", "管理工具", "系统维护", "设备管理" };
+
+static int Gw03ViewIndex(const String& path) {
+  if (HTTP_ADMIN != Web.state || HTTP_GET != Webserver->method() || WifiIsInManagerMode() ||
+      Webserver->hasArg(F("rst")) || Webserver->hasArg(F("save")) || Webserver->hasArg(F("gwrename"))) {
+    return -1;
+  }
+  for (size_t i = 0; i < nitems(gw03_views); i++) {
+    if (path == gw03_views[i].uri) { return i; }
+  }
+  return -1;
+}
+
+static bool Gw03Visible(size_t i, size_t current) {
+  if (!gw03_views[i].icon) { return i == current; }
+  return Settings->flag.mqtt_enabled || strcmp(gw03_views[i].uri, "/mq");
+}
+
+static void Gw03Find(size_t current) {
+  WSContentSendRaw_P(PSTR("<a class=gw-up href='/up' aria-label='固件升级' title='打开固件升级'>"
+    "<svg viewBox='0 0 24 24' aria-hidden=true><path d='M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6'/></svg>升级</a>"));
+  WSContentSendRaw_P(HTTP_GW03_FIND);
+  for (size_t i = 0; i < nitems(gw03_views); i++) {
+    const auto& item = gw03_views[i];
+    if (Gw03Visible(i, current)) {
+      WSContentSend_P(HTTP_GW03_TAB_LINK, item.uri, "", item.label);
+    }
+  }
+  WSContentSendRaw_P(HTTP_GW03_FIND_END);
+}
+
+static void Gw03Navigation(size_t current) {
+  const auto& page = gw03_views[current];
+  WSContentSendRaw_P(PSTR("<nav class=gw-rail aria-label='主导航'>"));
+  for (size_t i = 0; i < nitems(gw03_views); i++) {
+    const auto& item = gw03_views[i];
+    if (!*item.rail || !Gw03Visible(i, current)) { continue; }
+    const bool active = (i == current) || (!*page.rail && item.group == page.group);
+    WSContentSend_P(HTTP_GW03_RAIL_LINK, item.uri, active ? " aria-current=location" : "", item.icon, item.rail);
+  }
+  WSContentSend_P(PSTR("</nav><nav class='gw-tabs%s' aria-label='相关页面'>"), page.group == 1 ? " gw-nettabs" : "");
+  for (size_t i = 0; i < nitems(gw03_views); i++) {
+    const auto& item = gw03_views[i];
+    if (item.group == page.group && Gw03Visible(i, current)) {
+      WSContentSend_P(HTTP_GW03_TAB_LINK, item.uri, i == current ? " aria-current=page" : "", item.label);
+    }
+  }
+  WSContentSendRaw_P(PSTR("</nav>"));
+}
+#endif
+
 bool WSContentStart_P(const char* title, bool auth = true);
 bool WSContentStart_P(const char* title, bool auth) {
   if (auth && !WebAuthenticate()) {
@@ -1082,7 +1373,11 @@ bool WSContentStart_P(const char* title, bool auth) {
   if (title != nullptr) {
     WSContentSend_P(HTTP_HEADER1, 
       PSTR(D_HTML_LANGUAGE), 
-      SettingsTextEscaped(SET_DEVICENAME).c_str(), 
+#if defined(ZB_GW03_UI) && !defined(FIRMWARE_MINIMAL)
+      Gw03DisplayName().c_str(),
+#else
+      SettingsTextEscaped(SET_DEVICENAME).c_str(),
+#endif
       title);
   }
   return true;
@@ -1129,7 +1424,32 @@ void WSContentSendStyle_P(const char* formatP, ...) {
   WSContentSendRaw_P(HTTP_HEAD_STYLE1);
   WSContentSendRaw_P(HTTP_HEAD_STYLE2);
 #if defined(ZB_GW03_UI) && !defined(FIRMWARE_MINIMAL)
+  // Keep decoder lookbacks and peak allocations bounded by sending small, independent blocks.
   WSContentSendRaw_P(HTTP_HEAD_STYLE_GW03);
+  WSContentSendRaw_P(HTTP_HEAD_STYLE_GW03_MENU);
+  WSContentSendRaw_P(HTTP_HEAD_STYLE_GW03_FORMS);
+  WSContentSendRaw_P(HTTP_HEAD_STYLE_GW03_PANEL);
+  const String gw_path = Webserver->uri();
+  const bool gw_devices = gw_path == F("/zl") || gw_path == F("/zj");
+  if (gw_path == F("/")) { WSContentSendRaw_P(HTTP_HEAD_STYLE_GW03_HOME); }
+  if (gw_path == F("/zl")) {
+    WSContentSendRaw_P(HTTP_HEAD_STYLE_GW03_RECORDS);
+    WSContentSendRaw_P(HTTP_HEAD_STYLE_GW03_RECORDUI);
+  }
+  if (gw_devices || gw_path == F("/")) { WSContentSendRaw_P(HTTP_HEAD_STYLE_GW03_DEVICES); }
+  const bool gw_wifi = WifiIsInManagerMode() || gw_path == F("/wi");
+  if (gw_wifi || gw_path == F("/mq")) {
+    if (gw_wifi) { WSContentSendRaw_P(HTTP_HEAD_STYLE_GW03_WIFI); }
+    else { WSContentSendRaw_P(HTTP_HEAD_STYLE_GW03_MQTT); }
+    WSContentSendRaw_P(HTTP_HEAD_STYLE_GW03_EDIT);
+  } else if (!gw_devices && gw_path != F("/") && gw_path != F("/cn")) {
+    WSContentSendRaw_P(HTTP_HEAD_STYLE_GW03_LAYOUT);
+    if (gw_path == F("/cs") || gw_path == F("/bc") || gw_path == F("/tm") ||
+        gw_path == F("/dm") || gw_path == F("/zbm") || gw_path == F("/zx") ||
+        gw_path == F("/ext") || gw_path == F("/ac") || gw_path.startsWith(F("/ufs"))) {
+      WSContentSendRaw_P(HTTP_HEAD_STYLE_GW03_TOOLS);
+    }
+  }
 #endif
 
 #if defined(ESP32) || defined(USE_WEB_STATUS_LINE_WIFI)
@@ -1163,10 +1483,13 @@ void WSContentSendStyle_P(const char* formatP, ...) {
     (Settings->flag6.gui_device_name) ? "" : SettingsTextEscaped(SET_DEVICENAME).c_str());      // SetOption163 - (GUI) Disable display of GUI device name (1)
 #else // FIRMWARE_MINIMAL
 #ifdef ZB_GW03_UI
-  WSContentSend_P(HTTP_GW03_HEAD, PSTR(D_NOSCRIPT),
-    (Web.initial_config || Settings->flag5.gui_module_name) ? "" : ModuleName().c_str(),
-    Settings->flag6.gui_device_name ? "" : SettingsTextEscaped(SET_DEVICENAME).c_str(),
-    TasmotaGlobal.version);
+  const int gw_view = Gw03ViewIndex(gw_path);
+  WSContentSend_P(HTTP_GW03_HEAD, gw_view >= 0 ? "gw-admin" : "gw-lite", PSTR(D_NOSCRIPT),
+    gw_view >= 0 ? gw03_titles[gw03_views[gw_view].group] : "网关管理",
+    (Web.initial_config || Settings->flag5.gui_module_name) ? "" : TasmotaGlobal.version,
+    Settings->flag6.gui_device_name ? "" : Gw03DisplayName().c_str());
+  if (gw_view >= 0) { Gw03Find(gw_view); }
+  WSContentSendRaw_P(PSTR("</div><div class=gw-address>"));
 #else
   WSContentSend_P(HTTP_HEAD_STYLE3,
     PSTR(D_NOSCRIPT),
@@ -1209,6 +1532,9 @@ void WSContentSendStyle_P(const char* formatP, ...) {
     }
   }
   WSContentSend_P(PSTR("</div>"));
+#if defined(ZB_GW03_UI) && !defined(FIRMWARE_MINIMAL)
+  if (gw_view >= 0) { Gw03Navigation(gw_view); }
+#endif
 }
 
 /*-------------------------------------------------------------------------------------------*/
@@ -1226,6 +1552,17 @@ void WSContentTextCenterStart(uint32_t color) {
 /*-------------------------------------------------------------------------------------------*/
 
 void WSContentButton(uint32_t title_index, bool show=true) {
+#ifdef ZB_GW03_UI
+  if (BUTTON_MAIN == title_index) {
+    // Only standalone results and setup pages need a separate way home.
+    if (!show) { return; }
+#ifndef FIRMWARE_MINIMAL
+    if (Gw03ViewIndex(Webserver->uri()) >= 0) { return; }
+#endif
+    WSContentSendRaw_P(PSTR("<p><a href='/'>‹ " D_MAIN_MENU "</a></p>"));
+    return;
+  }
+#endif
   char action[4];
   char title[100];  // Large to accomodate UTF-16 as used by Russian
 
@@ -1248,7 +1585,12 @@ void WSContentButton(uint32_t title_index, bool show=true) {
 /*-------------------------------------------------------------------------------------------*/
 
 void WSContentSpaceButton(uint32_t title_index, bool show=true) {
-  WSContentSend_P(PSTR("<div></div>"));             // 5px padding
+#ifdef ZB_GW03_UI
+  if (BUTTON_MAIN != title_index)
+#endif
+  {
+    WSContentSend_P(PSTR("<div></div>"));           // 5px padding
+  }
   WSContentButton(title_index, show);
 }
 
@@ -1343,7 +1685,11 @@ void WSContentStop(void) {
       WSContentSend_P(HTTP_COUNTER);
     }
   }
+#ifdef ZB_GW03_UI
+  WSContentSendRaw_P(HTTP_GW03_END);
+#else
   WSContentSend_P(HTTP_END, TasmotaGlobal.version, TasmotaGlobal.image_name);
+#endif
   WSContentEnd();
 }
 
@@ -1467,6 +1813,85 @@ uint32_t WebUseManagementSubmenu(void) {
 /*********************************************************************************************\
  * HandleRoot
 \*********************************************************************************************/
+
+#ifdef ZB_GW03_UI
+// Only offer the shortcut on an unassigned DevKit. Do not overwrite a
+// provisioned template, a custom module, or an installation with other GPIOs.
+static bool Gw03CanEnable(void) {
+  if (Settings->module != WEMOS_MODULE || PinUsed(GPIO_ZIGBEE_RX) || PinUsed(GPIO_ZIGBEE_TX) ||
+      Settings->user_template_base != WEMOS_MODULE || Settings->user_template.flag.data) { return false; }
+  for (const auto gpio : Settings->my_gp.io) {
+    if (gpio != GPIO_NONE && gpio != AGPIO(GPIO_USER)) { return false; }
+  }
+  for (const auto gpio : Settings->user_template.gp.io) {
+    if (gpio != GPIO_NONE && gpio != AGPIO(GPIO_USER)) { return false; }
+  }
+  return true;
+}
+
+// Called only after explicit confirmation of the physical board and backup.
+// No web-supplied template, backlog, network credentials or radio commands.
+static bool Gw03EnableBoard(void) {
+  if (!Gw03CanEnable() || !SettingsBufferAlloc(sizeof(TSettings))) { return false; }
+  memcpy(settings_buffer, Settings, sizeof(TSettings));
+  char tpl[] = USER_TEMPLATE;
+  const bool ok = JsonTemplate(tpl) && !strcmp(SettingsText(SET_TEMPLATE_NAME), "ZB-GW03-V1.4") &&
+      Settings->user_template.gp.io[2] == AGPIO(GPIO_ZIGBEE_TX) &&
+      Settings->user_template.gp.io[4] == AGPIO(GPIO_ZIGBEE_RX);
+  if (ok) {
+    Settings->last_module = Settings->module;
+    Settings->module = USER_MODULE;
+    for (auto &gpio : Settings->my_gp.io) { gpio = GPIO_NONE; }
+    Settings->eth_type = ETH_TYPE;
+    Settings->eth_address = ETH_ADDRESS;
+    Settings->eth_clk_mode = ETH_CLKMODE;
+    SetModuleType();
+  } else {
+    memcpy(Settings, settings_buffer, sizeof(TSettings));
+  }
+  SettingsBufferFree();
+  return ok;
+}
+
+static void Gw03RadioNotice(uint32_t state) {
+  const bool home = Webserver->uri() == F("/");
+  WSContentSendRaw_P(PSTR("<section class=gw-radio><div><small>Zigbee · 连接诊断</small>"));
+  if (!state) {
+    if (!home && Gw03CanEnable()) {
+      WSContentSendRaw_P(PSTR("<h2>启用网关的 Zigbee 模块</h2><p>当前使用通用 ESP32 模块，未分配收发引脚。"
+        "确认硬件版本后，可直接应用内置模板。无需重新配网。</p>"
+        "<div class=gw-pins><span>板型 <b>ZB-GW03 V1.4</b></span><span>串口 <b>TX 2 · RX 4</b></span><span>速率 <b>115200</b></span></div>"
+        "<p>先<a href='/dl'>备份网关配置</a>，另存原 Zigbee 网络资料。硬件版本不确定时请勿启用。"
+        "本操作会更新模块、引脚和网口参数，保留 Wi-Fi、MQTT 设置。</p>"
+        "<form method=post action='/zl'><label><input type=checkbox name=board value=v14 required> 我已核实硬件为 V1.4 并已备份</label>"
+        "<button class=gw-primary type=submit name=enable value=yes>启用并重启</button> <a href='/co'>其他设置</a></form>"));
+    } else {
+      WSContentSendRaw_P(PSTR("<h2>尚未配置 Zigbee 串口</h2><p>列表和加入功能共用协调器。请核对模块与收发引脚，保留现有设备和网络。</p>"));
+      WSContentSendRaw_P(home ? PSTR("<a class=gw-primary href='/zl'>检查设备连接</a>") :
+        PSTR("<p>如已填写正确模板，请在其他设置中勾选启用，保存并重启。</p><a class=gw-primary href='/md'>模块设置</a> <a href='/co'>核对模板</a>"));
+    }
+  } else if (state == 1) {
+    const char* why;
+    switch (Gw03ZbFault()) {
+      case 1: why = PSTR("串口启动失败。请检查收发引脚是否被其他功能占用。"); break;
+      case 2: why = PSTR("协调器没有正常回应。请核对供电、串口引脚和协调器固件。"); break;
+      case 3: why = PSTR("协调器协议不兼容。本固件需要 EZSP v8。"); break;
+      case 4: why = PSTR("原网络恢复失败或参数不一致。已暂停建网，请核对原配置和协调器。"); break;
+      case 5: why = PSTR("协调器报告未入网，但检测到原网记录或恢复异常。已停止自动建网，请核对原协调器。"); break;
+      case 6: why = PSTR("串口通信中断。请检查供电和串口占用。"); break;
+      case 7: why = PSTR("首次建网未完成。请查看控制台中的 Zigbee 启动信息。"); break;
+      default: why = PSTR("已配置串口，请核对模块设置、供电和协调器状态。");
+    }
+    WSContentSend_P(PSTR("<h2>协调器未就绪</h2><p>%s</p><a href='/md'>检查模块</a> · <a href='/cs'>查看控制台</a>"), why);
+  } else {
+    WSContentSendRaw_P(PSTR("<h2>正在连接 Zigbee 协调器</h2><p>请等待串口握手和网络恢复，期间无需重复重启。</p>"
+      "<a href='/zl'>刷新状态</a> · <a href='/cs'>查看控制台</a>"
+      "<script>(()=>{let n=Number(new URLSearchParams(location.search).get('wait'))||0;"
+      "if(n>=0&&n<6)setTimeout(()=>location.replace(location.pathname+'?wait='+(n+1)),10000)})()</script>"));
+  }
+  WSContentSendRaw_P(PSTR("</div></section>"));
+}
+#endif
 
 void HandleWifiLogin(void) {
   WSContentStart_P(PSTR(D_CONFIGURE_WIFI), false);  // false means show page no matter if the client has or has not credentials
@@ -1891,8 +2316,10 @@ void HandleRoot(void) {
 #endif
   if (HTTP_ADMIN == Web.state) {
 #ifdef ZB_GW03_UI
-    WSContentSendRaw_P(PSTR("<nav><h3>网关管理</h3>"));
-#endif
+    const uint32_t radio = Gw03RadioState();
+    if (radio < 2) { Gw03RadioNotice(radio); }
+    WSContentSendRaw_P(HTTP_GW03_SHORTCUTS);
+#else
 #ifdef FIRMWARE_MINIMAL
     WSContentSpaceButton(BUTTON_FIRMWARE_UPGRADE);
     WSContentButton(BUTTON_CONSOLE);
@@ -1906,6 +2333,7 @@ void HandleRoot(void) {
       WSContentButton(BUTTON_MANAGEMENT);
     }
 #endif  // Not FIRMWARE_MINIMAL
+#endif  // ZB_GW03_UI
     WSContentButton(BUTTON_RESTART);
 #ifdef ZB_GW03_UI
     WSContentSendRaw_P(PSTR("</nav>"));
@@ -2034,11 +2462,13 @@ bool HandleRootStatusRefresh(void) {
   }
 #endif  // USE_SHUTTER
 #ifdef USE_ZIGBEE
+#ifndef ZB_GW03_UI
   WebGetArg(PSTR("zbj"), tmp, sizeof(tmp));
   if (strlen(tmp)) {
     snprintf_P(svalue, sizeof(svalue), PSTR("ZbPermitJoin"));
     ExecuteWebCommand(svalue);
   }
+#endif
   WebGetArg(PSTR("zbr"), tmp, sizeof(tmp));
   if (strlen(tmp)) {
     snprintf_P(svalue, sizeof(svalue), PSTR("ZbMap"));
@@ -2160,12 +2590,13 @@ bool HandleRootStatusRefresh(void) {
   const bool eth_up = EthernetHasIP();
   const bool wifi_up = WifiGetIP(nullptr, true);  // Exclude the provisioning AP.
   const bool mqtt_up = Settings->flag.mqtt_enabled && MqttIsConnected();
+  const uint32_t gw_minutes = MinutesUptime();
   WSContentSend_P(HTTP_GW03_STATUS,
     (eth_up || wifi_up) ? "ok" : "off",
     eth_up ? "有线已连接" : wifi_up ? "无线已连接" : "网络未连接",
     mqtt_up ? "ok" : "off",
     !Settings->flag.mqtt_enabled ? "未启用" : mqtt_up ? "已连接" : "未连接",
-    ESP_getFreeHeap() / 1024);
+    ESP_getFreeHeap() / 1024, gw_minutes / 1440, gw_minutes / 60 % 24, gw_minutes % 60);
 #elif defined(USE_WEB_STATUS_LINE)
   // create a first DIV for the upper left status bar, positioned left-justified
   // we use the same string literal for both lines to reduce Flash
@@ -2277,6 +2708,22 @@ void HandleConfiguration(void) {
 
   WSContentStart_P(PSTR(D_CONFIGURATION));
   WSContentSendStyle();
+#ifdef ZB_GW03_UI
+  WSContentSendRaw_P(PSTR("<main class=gw-settings><section><h2>网络与服务</h2>"));
+  WSContentButton(BUTTON_WIFI);
+  XdrvXsnsCall(FUNC_WEB_ADD_BUTTON);
+  WSContentSendRaw_P(PSTR("</section><section><h2>设备与系统</h2>"));
+  WSContentButton(BUTTON_OTHER);
+  WSContentButton(BUTTON_MODULE);
+  WSContentButton(BUTTON_TEMPLATE);
+  WSContentButton(BUTTON_LOGGING);
+  WSContentSendRaw_P(PSTR("</section><section><h2>备份与恢复</h2>"));
+  WSContentButton(BUTTON_BACKUP);
+  WSContentButton(BUTTON_RESTORE);
+  WSContentSendRaw_P(PSTR("<details><summary>重置选项</summary><p>将清除当前设置，请先备份。</p>"));
+  WSContentButton(BUTTON_RESET_CONFIGURATION);
+  WSContentSendRaw_P(PSTR("</details></section></main>"));
+#else
   WSContentSend_P(HTTP_MENU_HEAD, D_CONFIGURATION);
 
   WSContentButton(BUTTON_MODULE);
@@ -2293,6 +2740,7 @@ void HandleConfiguration(void) {
   WSContentButton(BUTTON_RESTORE);
 
   WSContentSpaceButton(BUTTON_MAIN);
+#endif  // ZB_GW03_UI
   WSContentStop();
 }
 
@@ -2651,6 +3099,47 @@ void ModuleSaveSettings(void) {
  * HandleWifiConfiguration
 \*********************************************************************************************/
 
+#ifdef ZB_GW03_UI
+// The scan is already sorted by RSSI. Show one choice per network and
+// keep radio details separate so text copied to the form is exactly the SSID.
+static void Gw03WifiList(int *indices, int n, bool limited) {
+  String current = WifiGetIP(nullptr, true) ? WiFi.SSID() : String();
+  unsigned shown = 0;
+  bool extra = false;
+  for (int i = 0; i < n; i++) {
+    int ap = indices[i];
+    if (ap < 0) { continue; }
+    String name = WiFi.SSID(ap);
+    if (!name.length()) { continue; }
+    if (limited && shown >= MAX_WIFI_NETWORKS_TO_SHOW) { extra = true; break; }
+    int rssi = WiFi.RSSI(ap);
+    WSContentSend_P(HTTP_GW03_AP, rssi >= -60 ? "" : rssi >= -75 ? "mid" : "low",
+      HtmlEscape(name).c_str(), rssi >= -60 ? "信号强" : rssi >= -75 ? "信号中等" : "信号弱",
+      (int)WiFi.channel(ap), rssi, name == current ? "<em>已连接</em>" : "");
+    shown++;
+    if (!limited) { WSContentSendRaw_P(PSTR("<details><summary>接入点详情</summary>")); }
+    for (int j = i; j < n; j++) {
+      int radio = indices[j];
+      if (radio < 0 || WiFi.SSID(radio) != name) { continue; }
+      if (!limited) {
+        WSContentSend_P(PSTR("<small>%s · 信道 %d · %d dBm</small>"),
+          WiFi.BSSIDstr(radio).c_str(), (int)WiFi.channel(radio), (int)WiFi.RSSI(radio));
+      }
+      indices[j] = -1;
+    }
+    if (!limited) { WSContentSendRaw_P(PSTR("</details>")); }
+    delay(0);
+  }
+  if (!shown) { WSContentSendRaw_P(PSTR("<p>没有可用的网络，请手动输入名称。</p>")); }
+  if (limited && shown) {
+    WSContentSend_P(PSTR("<a href='/wi?scan=' onclick='return gwLeave()'>%s</a>"),
+      extra ? "查看全部网络" : "查看接入点详情");
+  } else if (!limited && shown) {
+    WSContentSendRaw_P(PSTR("<a href='/wi' onclick='return gwLeave()'>返回简洁列表</a>"));
+  }
+}
+#endif
+
 void HandleWifiConfiguration(void) {
   char tmp[TOPSZ];  // Max length is currently 150
 
@@ -2731,7 +3220,11 @@ void HandleWifiConfiguration(void) {
 #endif
 
   WSContentStart_P(PSTR(D_CONFIGURE_WIFI), !WifiIsInManagerMode());
+#ifdef ZB_GW03_UI
+  WSContentSendRaw_P(HTTP_GW03_WIFI_SCRIPT);
+#else
   WSContentSend_P(HTTP_SCRIPT_WIFI);
+#endif
   if (WifiIsInManagerMode()) { 
     WSContentSend_P(HTTP_SCRIPT_HIDE);
   }
@@ -2747,11 +3240,18 @@ void HandleWifiConfiguration(void) {
   bool limitScannedNetworks = true;
   if (HTTP_MANAGER_RESET_ONLY != Web.state) {
 #ifdef ZB_GW03_UI
-    WSContentSendRaw_P(WifiIsInManagerMode() ? HTTP_GW03_SETUP : HTTP_GW03_EDIT);
+    if (WifiIsInManagerMode()) {
+      WSContentSendRaw_P(HTTP_GW03_SETUP);
+    } else {
+      const bool eth = EthernetHasIP();
+      const bool wifi = WifiGetIP(nullptr, true);
+      WSContentSend_P(HTTP_GW03_EDIT, (eth || wifi) ? "online" : "",
+        eth && wifi ? "有线和 Wi-Fi 已连接" : eth ? "有线已连接" : wifi ? "Wi-Fi 已连接" : "网络未连接");
+    }
     if (WifiIsInManagerMode() && WIFI_TEST_FINISHED_BAD == Wifi.wifiTest) {
       WSContentSendRaw_P(HTTP_GW03_FAILED);
     }
-    WSContentSendRaw_P(PSTR("<section class=gw-wifi>"));
+    WSContentSendRaw_P(HTTP_GW03_LIST);
 #endif
     if (WIFI_TESTING == Wifi.wifiTest) {
       limitScannedNetworks = false;
@@ -2781,7 +3281,11 @@ void HandleWifiConfiguration(void) {
 
       if (0 == n) {
         AddLog(LOG_LEVEL_DEBUG, PSTR(D_LOG_WIFI D_NO_NETWORKS_FOUND));
+#ifdef ZB_GW03_UI
+        WSContentSendRaw_P(PSTR("<p>未找到 Wi-Fi。可重新扫描，或手动输入网络名称。</p>"));
+#else
         WSContentSend_P(PSTR(D_NO_NETWORKS_FOUND));
+#endif
         limitScannedNetworks = false; // in order to show D_SCAN_FOR_WIFI_NETWORKS
       } else {
         //sort networks
@@ -2799,24 +3303,22 @@ void HandleWifiConfiguration(void) {
           }
         }
 
+#ifdef ZB_GW03_UI
+        Gw03WifiList(indices, n, limitScannedNetworks);
+#else
         uint32_t networksToShow = n;
         if ((limitScannedNetworks) && (networksToShow > MAX_WIFI_NETWORKS_TO_SHOW)) { networksToShow = MAX_WIFI_NETWORKS_TO_SHOW; }
 
-#ifndef ZB_GW03_UI
         if (WifiIsInManagerMode()) {
           WSContentTextCenterStart(WebColor(COL_TEXT));
           WSContentSend_P(PSTR(D_SELECT_YOUR_WIFI_NETWORK "</div><br>"));
         }
-#endif
 
 #ifdef USE_ENHANCED_GUI_WIFI_SCAN
         //display networks in page
         bool skipduplicated;
         int ssid_showed = 0;
         for (uint32_t i = 0; i < networksToShow; i++) {
-#ifdef ZB_GW03_UI
-          if (limitScannedNetworks && ssid_showed >= MAX_WIFI_NETWORKS_TO_SHOW) { break; }
-#endif
           if (indices[i] < n) {
             int32_t rssi = WiFi.RSSI(indices[i]);
             String ssid = WiFi.SSID(indices[i]);
@@ -2878,11 +3380,7 @@ void HandleWifiConfiguration(void) {
                   }
                   WSContentSend_P(PSTR("</div></span></div>"));
                 } else {
-#ifdef ZB_GW03_UI
-                  if (networksToShow < n) { networksToShow++; }
-#else
                   if (ssid_showed <= networksToShow) { networksToShow++; }
-#endif
                 }
                 indices[j] = n;
               }
@@ -2927,22 +3425,26 @@ void HandleWifiConfiguration(void) {
 #endif  // USE_ENHANCED_GUI_WIFI_SCAN
 
         WSContentSend_P(PSTR("<br>"));
+#endif  // ZB_GW03_UI
       }
     }
 
 #ifdef ZB_GW03_UI
-    WSContentSend_P(PSTR("<div><a href='/wi?scan='>%s</a></div></section>"),
-      limitScannedNetworks ? "查看全部网络" : "重新扫描");
+    WSContentSendRaw_P(PSTR("</article></section>"));
     if (WifiIsInManagerMode()) {
       WSContentSend_P(HTTP_GW03_FORM, SettingsTextEscaped(SET_STASSID1).c_str());
     } else {
       WSContentSend_P(HTTP_GW03_STATION, SettingsTextEscaped(SET_STASSID1).c_str(),
-        SettingsTextEscaped(SET_STASSID2).c_str(), SettingsTextEscaped(SET_HOSTNAME).c_str());
+        *SettingsText(SET_STAPWD1) ? D_ASTERISK_PWD : "",
+        SettingsTextEscaped(SET_STASSID2).c_str(), *SettingsText(SET_STAPWD2) ? D_ASTERISK_PWD : "",
+        SettingsTextEscaped(SET_HOSTNAME).c_str());
 #ifdef USE_CORS
-      WSContentSend_P(PSTR("<p><b>" D_CORS_DOMAIN "</b><input id='c' value=\"%s\"></p>"), SettingsTextEscaped(SET_CORS).c_str());
+      WSContentSend_P(PSTR("<label for=c>" D_CORS_DOMAIN "</label><input id=c name=c value=\"%s\">"),
+        SettingsTextEscaped(SET_CORS).c_str());
 #endif
-      WSContentSendRaw_P(PSTR("<button name='save' value='1' type='submit'>保存并重启</button></form></fieldset>"));
+      WSContentSendRaw_P(HTTP_GW03_SAVE);
     }
+    WSContentSendRaw_P(PSTR("</main>"));
 #else
     WSContentSend_P(PSTR("<div><a href='/wi?scan='>%s</a></div><br>"),
       (limitScannedNetworks) ? PSTR(D_SHOW_MORE_WIFI_NETWORKS) : PSTR(D_SCAN_FOR_WIFI_NETWORKS));
@@ -2996,9 +3498,12 @@ void HandleWifiConfiguration(void) {
     WSContentButton(BUTTON_RESET_CONFIGURATION, !Web.initial_config);
 #endif  // FIRMWARE_MINIMAL
     WSContentSpaceButton(BUTTON_RESTART, !Web.initial_config);
-  } else {
+  }
+#ifndef ZB_GW03_UI
+  else {
     WSContentSpaceButton(BUTTON_CONFIGURATION);
   }
+#endif
   WSContentStop();
 }
 
@@ -3012,8 +3517,18 @@ void WifiSaveSettings(void) {
 #endif  // USE_CORS
   cmnd += AddWebCommand(PSTR(D_CMND_SSID "1"), PSTR("s1"), PSTR("1"));
   cmnd += AddWebCommand(PSTR(D_CMND_SSID "2"), PSTR("s2"), PSTR("1"));
+#ifdef ZB_GW03_UI
+  // Blank fields without a saved password must not switch the active SSID.
+  if (Webserver->hasArg(F("p1")) && (*SettingsText(SET_STAPWD1) || Webserver->arg(F("p1")).length())) {
+    cmnd += AddWebCommand(PSTR(D_CMND_PASSWORD "3"), PSTR("p1"), PSTR("\""));
+  }
+  if (Webserver->hasArg(F("p2")) && (*SettingsText(SET_STAPWD2) || Webserver->arg(F("p2")).length())) {
+    cmnd += AddWebCommand(PSTR(D_CMND_PASSWORD "4"), PSTR("p2"), PSTR("\""));
+  }
+#else
   cmnd += AddWebCommand(PSTR(D_CMND_PASSWORD "3"), PSTR("p1"), PSTR("\""));
   cmnd += AddWebCommand(PSTR(D_CMND_PASSWORD "4"), PSTR("p2"), PSTR("\""));
+#endif
   ExecuteWebCommand((char*)cmnd.c_str());
 }
 
@@ -3036,6 +3551,9 @@ void HandleLoggingConfiguration(void) {
   WSContentSendStyle();
   WSContentSend_P(HTTP_FIELDSET_LEGEND, PSTR(D_LOGGING_PARAMETERS));
   WSContentSend_P(HTTP_FORM_GET_ACTION, PSTR("lg"));
+#ifdef ZB_GW03_UI
+  WSContentSendRaw_P(PSTR("<section><h2>输出级别</h2>"));
+#endif
   char stemp1[45];
   char stemp2[32];
   uint8_t dlevel[4] = { LOG_LEVEL_INFO, LOG_LEVEL_INFO, LOG_LEVEL_NONE, LOG_LEVEL_NONE };
@@ -3053,10 +3571,16 @@ void HandleLoggingConfiguration(void) {
     }
     WSContentSend_P(PSTR("</select></p>"));
   }
-  WSContentSend_P(HTTP_FORM_LOG, 
+#ifdef ZB_GW03_UI
+  WSContentSendRaw_P(PSTR("</section><section><h2>日志服务器与上报</h2>"));
+#endif
+  WSContentSend_P(HTTP_FORM_LOG,
     SettingsTextEscaped(SET_SYSLOG_HOST).c_str(),
     Settings->syslog_port,
     Settings->tele_period);
+#ifdef ZB_GW03_UI
+  WSContentSendRaw_P(PSTR("</section>"));
+#endif
   WSContentSend_P(HTTP_FORM_END);
   WSContentSpaceButton(BUTTON_CONFIGURATION);
   WSContentStop();
@@ -3101,8 +3625,12 @@ void HandleOtherConfiguration(void) {
   TemplateJson();
 
   WSContentSend_P(HTTP_FIELDSET_LEGEND, PSTR(D_OTHER_PARAMETERS));
+#ifdef ZB_GW03_UI
+  WSContentSendRaw_P(PSTR("<form method=post action=co><section><h2>模板与访问</h2>"));
+#else
   WSContentSend_P(HTTP_FORM_GET_ACTION, PSTR("co"));
   WSContentSend_P(PSTR("<p></p>"));
+#endif
   String arch_template = ArchName();
   arch_template += " ";
   arch_template += F(D_TEMPLATE);
@@ -3115,7 +3643,11 @@ void HandleOtherConfiguration(void) {
     (USER_MODULE == Settings->module) ? PSTR(" checked disabled") : "",
     (Settings->flag5.disable_referer_chk) ? PSTR(" checked") : "",   // SetOption128 - Enable HTTP API
     (Settings->flag.mqtt_enabled) ? PSTR(" checked") : "",   // SetOption3 - Enable MQTT
+#ifdef ZB_GW03_UI
+    PSTR(FRIENDLY_NAME),
+#else
     SettingsTextEscaped(SET_FRIENDLYNAME1).c_str(),
+#endif
     SettingsTextEscaped(SET_DEVICENAME).c_str());
 
   char stemp[32];
@@ -3132,6 +3664,10 @@ void HandleOtherConfiguration(void) {
       (i) ? stemp : "",
       SettingsTextEscaped(SET_FRIENDLYNAME1 + i).c_str());
   }
+
+#ifdef ZB_GW03_UI
+  WSContentSendRaw_P(PSTR("<p class=gw-note>这里修改网关的显示名称。要调整消息路径，请前往「MQTT 设置」。</p>"));
+#endif
 
 #ifdef USE_EMULATION
 #if defined(USE_EMULATION_WEMO) || defined(USE_EMULATION_HUE) || defined(USE_EMULATION_SHELLY)
@@ -3159,7 +3695,9 @@ void HandleOtherConfiguration(void) {
   WSContentSend_P(PSTR("</p></fieldset>"));
 #endif  // USE_EMULATION_WEMO || USE_EMULATION_HUE || USE_EMULATION_SHELLY
 #endif  // USE_EMULATION
-
+#ifdef ZB_GW03_UI
+  WSContentSendRaw_P(PSTR("</section>"));
+#endif
   WSContentSend_P(HTTP_FORM_END);
   WSContentSpaceButton(BUTTON_CONFIGURATION);
   WSContentStop();
@@ -3265,6 +3803,9 @@ void HandleRestoreConfiguration(void) {
   WSContentSendStyle();
   WSContentSend_P(HTTP_DIV_F1_BLOCK);
   WSContentSend_P(HTTP_FIELDSET_LEGEND, PSTR(D_RESTORE_CONFIGURATION));
+#ifdef ZB_GW03_UI
+  WSContentSendRaw_P(PSTR("<p class=gw-note>还原将覆盖当前配置。请选择这台网关的备份文件，不要上传固件。</p>"));
+#endif
   WSContentSend_P(HTTP_FORM_RST_UPG, PSTR(D_START_RESTORE));
   if (WifiIsInManagerMode()) {
     WSContentSpaceButton(BUTTON_MAIN);
@@ -3316,8 +3857,12 @@ void HandleInformation(void) {
   // }1 = </td></tr><tr><th>
   // }2 = </th><td>
   WSContentSend_P(HTTP_SCRIPT_INFO_BEGIN);
+#ifdef ZB_GW03_UI
+  WSContentSendRaw_P(PSTR("<section><h2>运行概况</h2><table><tr><th>"));
+#else
   WSContentSend_P(HTTP_MENU_HEAD, D_INFORMATION);
   WSContentSend_P(PSTR("<table style='width:100%%'><tr><th>"));
+#endif
   WSContentSend_P(PSTR(D_PROGRAM_VERSION "}2%s %s %s"), 
     TasmotaGlobal.version, 
     TasmotaGlobal.image_name, 
@@ -3344,7 +3889,11 @@ void HandleInformation(void) {
       i +1,
       SettingsTextEscaped(SET_FRIENDLYNAME1 +i).c_str());
   }
+#ifdef ZB_GW03_UI
+  WSContentSendRaw_P(PSTR("</td></tr></table></section><section><h2>网络连接</h2><table><tr hidden><td>"));
+#else
   WSContentSeparatorIFat();
+#endif
 #if defined(CONFIG_ESP_WIFI_REMOTE_ENABLED) && !defined(SOC_WIFI_SUPPORTED)
   WSContentSend_P(PSTR("}1" D_HOSTED_MCU "}2%s (%s)"), 
     GetHostedMCU().c_str(),
@@ -3435,7 +3984,11 @@ void HandleInformation(void) {
   WSContentSeparatorIFat();
   WSContentSend_P(PSTR("}1" D_HTTP_API "}2%s"), 
     Settings->flag5.disable_referer_chk ? PSTR(D_ENABLED) : PSTR(D_DISABLED)); // SetOption 128
+#ifdef ZB_GW03_UI
+  WSContentSendRaw_P(PSTR("</td></tr></table></section><section><h2>MQTT 与服务</h2><table><tr hidden><td>"));
+#else
   WSContentSeparatorIFat();
+#endif
   if (Settings->flag.mqtt_enabled) {  // SetOption3 - Enable MQTT
     WSContentSend_P(PSTR("}1" D_MQTT_HOST "}2%s"), SettingsTextEscaped(SET_MQTT_HOST).c_str());
     WSContentSend_P(PSTR("}1" D_MQTT_PORT "}2%d"), Settings->mqtt_port);
@@ -3486,7 +4039,11 @@ void HandleInformation(void) {
   }
 #endif  // USE_DISCOVERY
 
+#ifdef ZB_GW03_UI
+  WSContentSendRaw_P(PSTR("</td></tr></table></section><section><h2>硬件与存储</h2><table><tr hidden><td>"));
+#else
   WSContentSeparatorIFat();
+#endif
   WSContentSend_P(PSTR("}1" D_ESP_CHIP_ID "}2%d (%s)"), 
     ESP_getChipId(), 
     GetDeviceHardwareRevision().c_str());
@@ -3559,6 +4116,9 @@ void HandleInformation(void) {
 #endif  // ESP32
   WSContentSend_P(PSTR("</td></tr></table>"));
 
+#ifdef ZB_GW03_UI
+  WSContentSendRaw_P(PSTR("</section>"));
+#endif
   WSContentSend_P(HTTP_SCRIPT_INFO_END);
   WSContentSendStyle();
 //  WSContentSend_P(HTTP_FIELDSET_LEGEND, PSTR("Information"));
@@ -3634,10 +4194,18 @@ void HandleUpgradeFirmware(void) {
 
   WSContentStart_P(PSTR(D_FIRMWARE_UPGRADE));
   WSContentSendStyle();
+#ifdef ZB_GW03_UI
+  WSContentSendRaw_P(PSTR("<p class=gw-note>推荐通过文件升级。请先<a href='/dl'>备份配置</a>，选择与本机匹配的 .bin 应用包，升级时保持供电。</p>"));
+#else
   WSContentSend_P(HTTP_MENU_HEAD, D_FIRMWARE_UPGRADE);
+#endif
   WSContentSend_P(HTTP_DIV_F1_BLOCK);
   WSContentSend_P(HTTP_FIELDSET_LEGEND, PSTR(D_UPGRADE_BY_WEBSERVER));
+#ifdef ZB_GW03_UI
+  WSContentSendRaw_P(PSTR("<form action='u1' method=post>"));
+#else
   WSContentSend_P(HTTP_FORM_GET_ACTION, PSTR("u1"));
+#endif
   WSContentSend_P(HTTP_FORM_UPG, SettingsTextEscaped(SET_OTAURL).c_str());
   WSContentSend_P(HTTP_FIELDSET_LEGEND, PSTR(D_UPGRADE_BY_FILE_UPLOAD));
 #ifdef ESP32
@@ -3662,11 +4230,27 @@ void HandleUpgradeFirmwareStart(void) {
 
   char command[TOPSZ + 10];  // OtaUrl
 
+#ifdef ZB_GW03_UI
+  String requested_url = Webserver->arg(F("o"));
+  requested_url.trim();
+  if (Webserver->method() != HTTP_POST || requested_url.length() >= TOPSZ ||
+      !((requested_url.startsWith(F("http://")) && requested_url.length() > 7) ||
+        (requested_url.startsWith(F("https://")) && requested_url.length() > 8)) ||
+      requested_url.indexOf(' ') >= 0 || requested_url.indexOf(';') >= 0 ||
+      requested_url.indexOf('\n') >= 0 || requested_url.indexOf('\r') >= 0) {
+    Webserver->send(400, "text/html; charset=utf-8", "<p>请输入完整的固件网址，或选择本地文件。</p><a href='/up'>返回升级</a>");
+    return;
+  }
+#endif
   AddLog(LOG_LEVEL_DEBUG, PSTR(D_LOG_HTTP D_UPGRADE_STARTED));
   WifiConfigCounter();
 
   char otaurl[TOPSZ];
+#ifdef ZB_GW03_UI
+  strlcpy(otaurl, requested_url.c_str(), sizeof(otaurl));
+#else
   WebGetArg(PSTR("o"), otaurl, sizeof(otaurl));
+#endif
   if (strlen(otaurl)) {
     snprintf_P(command, sizeof(command), PSTR(D_CMND_OTAURL " %s"), otaurl);
     ExecuteWebCommand(command);
@@ -4190,7 +4774,11 @@ void HandleManagement(void) {
 
   WSContentStart_P(PSTR(D_MANAGEMENT));
   WSContentSendStyle();
+#ifdef ZB_GW03_UI
+  WSContentSendRaw_P(PSTR("<main class=gw-tools>"));
+#else
   WSContentSend_P(HTTP_MENU_HEAD, D_MANAGEMENT);
+#endif
 
   WSContentButton(BUTTON_CONSOLE);
 
@@ -4198,8 +4786,11 @@ void HandleManagement(void) {
   XdrvXsnsCall(FUNC_WEB_ADD_CONSOLE_BUTTON);
 //  WSContentSend_P(PSTR("<div></div>"));     // 5px padding
   XdrvCall(FUNC_WEB_ADD_MANAGEMENT_BUTTON);
-
+#ifdef ZB_GW03_UI
+  WSContentSendRaw_P(PSTR("</main>"));
+#else
   WSContentSpaceButton(BUTTON_MAIN);
+#endif
   WSContentStop();
 }
 

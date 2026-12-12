@@ -100,8 +100,18 @@ int32_t hydrateSingleDeviceData(const SBuffer & buf) {
   }
 #endif
   // check if the device exists, if not skip the record
+#ifdef FIRMWARE_ZB_GW03
+  // Legacy data has only a short address. New on-disk wide records append
+  // the IEEE address, so a reused address cannot inherit an old battery/time.
+  const bool tagged = buf.get8(2) == 19;
+  if (tagged && segment_len < 22) { return -1; }
+  const uint64_t ieee = tagged ? buf.get64(14) : 0;
+  Z_Device & device = ieee ? zigbee_devices.findLongAddr(ieee) : zigbee_devices.findShortAddr(shortaddr);
+  if (&device != &device_unk && (!tagged || device.longaddr == ieee)) {
+#else
   Z_Device & device = zigbee_devices.findShortAddr(shortaddr);
   if (&device != nullptr) {
+#endif
 
     // parse the rest
     bool ret = hydrateDeviceData(device, buf, 2, segment_len - 2);
@@ -228,6 +238,21 @@ bool hydrateDevicesData(void) {
  * Hibernate data to the EEPROM
  *
 \*********************************************************************************************/
+#ifdef FIRMWARE_ZB_GW03
+// Extend only the local file, leaving MQTT ZbData and the device table format unchanged.
+// Older readers skip the extension using the existing device-wide length byte.
+void Gw03TagSnapshot(SBuffer & buf, uint64_t ieee) {
+  const size_t len = buf.len();
+  if (len < 15 || buf.get8(3) != 11) { return; }
+  buf.reserve(len + 8);
+  buf.setLen(len + 8);
+  memmove(buf.buf(23), buf.buf(15), len - 15);
+  for (unsigned i = 0; i < 8; ++i) { buf.set8(15 + i, ieee >> (8 * i)); }
+  buf.set8(3, 19);
+  buf.set8(0, len + 7);
+}
+#endif
+
 void hibernateAllData(void) {
   if (Rtc.utc_time < START_VALID_TIME) { return; }
   if (zigbee_devices.devicesSize() == 0) { return; }    // safe-guard, if data is empty, don't save anything
@@ -254,9 +279,16 @@ void hibernateAllData(void) {
 
   if (f.valid()) {
     for (const auto & device : zigbee_devices.getDevices()) {
+#ifdef FIRMWARE_ZB_GW03
+      if (!device.valid() || device.shortaddr >= 0xFFF0) { continue; }
+      const uint64_t ieee = device.longaddr;   // capture before MQTT callbacks
+#endif
       // allocte a buffer for a single device
       SBuffer buf = hibernateDeviceData(device);
       if (buf.len() > 0) {
+#ifdef FIRMWARE_ZB_GW03
+        Gw03TagSnapshot(buf, ieee);
+#endif
         f.writeBytes(buf.getBuffer(), buf.len());
       }
     }

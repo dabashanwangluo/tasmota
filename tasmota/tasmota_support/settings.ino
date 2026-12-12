@@ -1545,6 +1545,152 @@ void SettingsEnableAllI2cDrivers(void) {
 
 /********************************************************************************************/
 
+#ifdef FIRMWARE_ZB_GW03
+#include <nvs.h>
+
+// The two board revisions share the same layout. Only correct the label on
+// an exact stock profile. Do not re-apply a template or touch the network.
+static bool Gw03LegacyProfile(void) {
+  static const uint16_t gpio[] = {
+    0,0,3552,0,3584,0,0,0,5793,5792,320,544,5536,0,5600,0,0,0,
+    0,5568,0,0,0,0,0,0,0,0,608,640,32,0,0,0,0,0
+  };
+  if (Settings->module != USER_MODULE || Settings->user_template_base != WEMOS_MODULE ||
+      Settings->user_template.flag.data || strcmp(SettingsText(SET_TEMPLATE_NAME), "ZB-GW03-V1.2") ||
+      Settings->eth_type != ETH_TYPE || Settings->eth_address != ETH_ADDRESS ||
+      Settings->eth_clk_mode != ETH_CLKMODE ||
+      sizeof(gpio) != sizeof(Settings->user_template.gp.io) ||
+      memcmp(gpio, Settings->user_template.gp.io, sizeof(gpio))) { return false; }
+  for (auto pin : Settings->my_gp.io) {
+    if (pin != GPIO_NONE && pin != AGPIO(GPIO_USER)) { return false; }
+  }
+  return true;
+}
+
+// Mark only verified writes. A previous password, an intentional later clear
+// and a changed local template must all survive upgrades. A public build
+// with empty WEB_PASSWORD never consumes the private provisioning marker.
+// Arduino generates prototypes before nvs.h. ESP-IDF defines nvs_handle_t as uint32_t.
+static bool Gw03ApplyOnce(uint32_t handle, const char *key, uint32_t field, const char *value, bool apply) {
+  uint8_t done = 0;
+  esp_err_t err = nvs_get_u8(handle, key, &done);
+  if (err == ESP_OK) { return true; }
+  if (err != ESP_ERR_NVS_NOT_FOUND) { return false; }
+  if (apply) {
+    if (!SettingsBufferAlloc(sizeof(TSettings))) { return false; }
+    const bool updated = SettingsUpdateText(field, value) && !strcmp(SettingsText(field), value);
+    bool saved = false;
+    if (updated) {
+      SettingsSave(0);
+      memset(settings_buffer, 0, sizeof(TSettings));
+      saved = SettingsRead(settings_buffer, sizeof(TSettings)) &&
+              !memcmp(settings_buffer, Settings, sizeof(TSettings));
+    }
+    SettingsBufferFree();
+    if (!saved) { return false; }
+  }
+  return nvs_set_u8(handle, key, 1) == ESP_OK && nvs_commit(handle) == ESP_OK;
+}
+
+static void Gw03BoardDefaults(void) {
+  nvs_handle_t handle;
+  bool ok = nvs_open("zb-gw03", NVS_READWRITE, &handle) == ESP_OK;
+  if (ok) {
+    if (WEB_PASSWORD[0]) {
+      ok = Gw03ApplyOnce(handle, "web_r11", SET_WEBPWD, WEB_PASSWORD, !SettingsText(SET_WEBPWD)[0]);
+    }
+    ok = Gw03ApplyOnce(handle, "board_r11", SET_TEMPLATE_NAME, "ZB-GW03-V1.4", Gw03LegacyProfile()) && ok;
+    nvs_close(handle);
+  }
+  if (!ok) { AddLog(LOG_LEVEL_INFO, PSTR(D_LOG_CONFIG "GW03 settings update pending")); }
+}
+
+// Shared by the automatic migration and the optional switch after restoring a backup.
+static bool Gw03CanRenameTopics(void) {
+  if (strcmp(SettingsText(SET_MQTT_TOPIC), "tasmota_%06X") ||
+      strcmp(SettingsText(SET_MQTT_GRP_TOPIC), "tasmotas") ||
+      strcmp(SettingsText(SET_MQTT_FULLTOPIC), MQTT_FULLTOPIC)) { return false; }
+  for (uint32_t i = 0; i < MAX_GROUP_TOPICS - 1; i++) {
+    if (*SettingsText(SET_MQTT_GRP_TOPIC2 + i)) { return false; }
+  }
+  char topic[TOPSZ], client[TOPSZ];
+  Format(topic, MQTT_TOPIC, sizeof(topic));
+  Format(client, SettingsText(SET_MQTT_CLIENT), sizeof(client));
+  return strcmp(topic, client) != 0;
+}
+
+static bool Gw03UpdateDefaults(void) {
+  // Plan from the original values. SettingsUpdateText can move every following string.
+  const bool topics = Gw03CanRenameTopics();
+  bool client = !strcmp(SettingsText(SET_MQTT_CLIENT), "DVES_%06X");
+  if (client && !topics) {
+    // Do not turn a custom device topic into the new client ID.
+    char topic[TOPSZ], id[TOPSZ];
+    Format(topic, SettingsText(SET_MQTT_TOPIC), sizeof(topic));
+    Format(id, MQTT_CLIENT_ID, sizeof(id));
+    client = strcmp(topic, id) != 0;
+  }
+  auto old_name = [](uint32_t index) {
+    return !strcmp(SettingsText(index), "Tasmota") || !strcmp(SettingsText(index), "dabashan");
+  };
+  const bool name = old_name(SET_DEVICENAME);
+  const bool nick = old_name(SET_FRIENDLYNAME1);
+  const char *url = SettingsText(SET_OTAURL);
+  const char prefix[] = "http://ota.tasmota.com/tasmota32/release/tasmota32";
+  const bool ota = !strncmp(url, prefix, sizeof(prefix) - 1) &&
+                   (!strcmp(url + sizeof(prefix) - 1, "-zbbrdgpro.bin") ||
+                    !strcmp(url + sizeof(prefix) - 1, ".bin") ||
+                    !strcmp(url + sizeof(prefix) - 1, "-CN.bin"));
+  if (!(topics || client || name || nick || ota)) { return true; }
+
+  // Apply shorter strings first. Check the entire set before changing either MQTT route.
+  const struct { uint32_t key; const char *value; } changes[] = {
+    {SET_OTAURL, ota ? OTA_URL : nullptr},
+    {SET_MQTT_CLIENT, client ? MQTT_CLIENT_ID : nullptr},
+    {SET_MQTT_TOPIC, topics ? MQTT_TOPIC : nullptr},
+    {SET_MQTT_GRP_TOPIC, topics ? MQTT_GRPTOPIC : nullptr},
+    {SET_DEVICENAME, name ? FRIENDLY_NAME : nullptr},
+    {SET_FRIENDLYNAME1, nick ? FRIENDLY_NAME : nullptr}
+  };
+  int32_t length = GetSettingsTextLen();
+  for (const auto& item : changes) {
+    if (item.value) { length += int(strlen(item.value)) - int(strlen(SettingsText(item.key))); }
+  }
+  if (length > int(settings_text_size) || !SettingsBufferAlloc(sizeof(TSettings))) { return false; }
+  memcpy(settings_buffer, Settings, sizeof(TSettings));
+  for (const auto& item : changes) {
+    if (item.value && !SettingsUpdateText(item.key, item.value)) {
+      memcpy(Settings, settings_buffer, sizeof(TSettings));
+      SettingsBufferFree();
+      return false;
+    }
+  }
+  SettingsSave(0);
+  // Check the same source that the next boot will load before recording completion.
+  memset(settings_buffer, 0, sizeof(TSettings));
+  bool saved = SettingsRead(settings_buffer, sizeof(TSettings)) &&
+               !memcmp(settings_buffer, Settings, sizeof(TSettings));
+  SettingsBufferFree();
+  return saved;
+}
+
+static void Gw03MigrateDefaults(void) {
+  // A device-local marker preserves intentional rollbacks and restored backups.
+  nvs_handle_t handle;
+  esp_err_t err = nvs_open("zb-gw03", NVS_READWRITE, &handle);
+  if (err == ESP_OK) {
+    uint8_t done;
+    err = nvs_get_u8(handle, "names_r7", &done);
+    if ((err == ESP_ERR_NVS_NOT_FOUND) && Gw03UpdateDefaults()) {
+      err = nvs_set_u8(handle, "names_r7", 1);
+      if (err == ESP_OK) { err = nvs_commit(handle); }
+    }
+    nvs_close(handle);
+  }
+  if (err != ESP_OK) { AddLog(LOG_LEVEL_INFO, PSTR(D_LOG_CONFIG "GW03 defaults not confirmed")); }
+}
+#endif  // FIRMWARE_ZB_GW03
+
 void SettingsDelta(void) {
   if (Settings->version != TASMOTA_VERSION) {  // Fix version dependent changes
 
@@ -1933,5 +2079,9 @@ void SettingsDelta(void) {
     Settings->version = TASMOTA_VERSION;
     SettingsSave(1);
   }
-
+#ifdef FIRMWARE_ZB_GW03
+  // Board revisions share the upstream version. Run before topic/hostname expansion.
+  Gw03BoardDefaults();
+  Gw03MigrateDefaults();
+#endif
 }

@@ -493,24 +493,28 @@
 
 #endif  // FIRMWARE_TASMOTA_LVGL *******************************************************************
 
-// eWeLink ZB-GW03 V1.2 (TEMPLATES.md). Keep the existing network on upgrades.
+// eWeLink ZB-GW03 V1.4 uses the same UART and LAN8720 pins as the V1.2 template.
 #ifdef FIRMWARE_ZB_GW03
   #define CODE_IMAGE_STR "zb-gw03-cn"
   #define ZB_GW03_UI
-  #define ZB_GW03_REVISION "-r3"  // Display only. Do not change the upstream settings migration version.
+  #define ZB_GW03_REVISION "-r11"  // Display only. Do not change the upstream settings migration version.
   // MQTT_TOPIC is PROJECT "_%06X". The default hostname follows that topic.
-  // Keep the plural group distinct from unicast topics (substring matching).
+  // CommandHandler checks the full group subscription for this shared prefix.
   #undef PROJECT
   #define PROJECT "dabashan"
   #undef MQTT_GRPTOPIC
-  #define MQTT_GRPTOPIC "dabashans"
+  #define MQTT_GRPTOPIC "dabashan"
+  #undef MQTT_CLIENT_ID
+  #define MQTT_CLIENT_ID "DBS_%06X"
   #undef FRIENDLY_NAME
-  #define FRIENDLY_NAME "dabashan"
+  #define FRIENDLY_NAME "Dabashan"
+  #undef OTA_URL
+  #define OTA_URL ""
   #undef USE_GPIO_VIEWER          // Its browser client requires a remote origin.
   #undef MODULE
   #define MODULE USER_MODULE
   #undef USER_TEMPLATE
-  #define USER_TEMPLATE "{\"NAME\":\"ZB-GW03-V1.2\",\"GPIO\":[0,0,3552,0,3584,0,0,0,5793,5792,320,544,5536,0,5600,0,0,0,0,5568,0,0,0,0,0,0,0,0,608,640,32,0,0,0,0,0],\"FLAG\":0,\"BASE\":1}"
+  #define USER_TEMPLATE "{\"NAME\":\"ZB-GW03-V1.4\",\"GPIO\":[0,0,3552,0,3584,0,0,0,5793,5792,320,544,5536,0,5600,0,0,0,0,5568,0,0,0,0,0,0,0,0,608,640,32,0,0,0,0,0],\"FLAG\":0,\"BASE\":1}"
 
   // Factory defaults only. Retain saved time settings and the normal NTP fallback.
   #undef APP_TIMEZONE

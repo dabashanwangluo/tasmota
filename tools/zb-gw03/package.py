@@ -51,23 +51,30 @@ def validate(data, suffix, limit):
             '需要 ESP32 应用镜像，请勿使用 factory 镜像')
     require(sha256(data[:-32]).digest() == data[-32:], '镜像内置 SHA-256 不匹配')
     require(data == (BUILD / 'firmware.bin').read_bytes(), '编译目录和导出文件不一致')
-    for marker in (suffix, 'zb-gw03-cn', 'ZB-GW03-V1.2', 'gw-state', 'gm-graph', '最近上报',
-                   'DBS-IOT-%06X-%08X', 'dabashan_%06X', 'dabashans', '切换主题并重启',
-                   '打开网关管理', '已保存，连接尚未确认', 'gw-mesh',
+    for marker in (suffix, 'zb-gw03-cn', 'ZB-GW03-V1.4', 'gw-state', 'gm-graph', '最近上报',
+                   'DBS-IOT-%06X-%08X', 'dabashan_%06X', 'DBS_%06X', 'Dabashan', '设备列表', '设备加入', 'gwModel', 'gw-up', '设备管理', 'IEEE', '确认删除', '启用并重启', 'gw-records', 'gw-credit', 'gwReview', 'gwDelay', 'gwSignal', 'gwFresh', 'gwEdit', '语言播报器', '电源开关', 'gw-pres', '在线', '离线', 'data:image/svg+xml;base64,', '正在刷新网络拓扑', '已移除本地记录', '切换主题并重启',
+                   '打开网关管理', '已保存，连接尚未确认', 'gw-rail', 'gw-tabs', 'gwFind', '网关概览', 'gw-mqtt', 'gwpart', 'gw-tools', '保存连接并重启', '推荐设备主题',
                    'ntp.aliyun.com', 'ntp.tencent.com', 'ntp1.aliyun.com'):
         require(marker.encode() in data, '缺少固件标记 ' + marker)
     for endpoint in (b'unpkg.com', b'vis-network', b'thelastoutpostworkshop.github.io',
                      b'cdn.jsdelivr.net', b'cdnjs.cloudflare.com', b'www.gstatic.com/charts'):
         require(endpoint not in data, '检测到远程页面依赖 ' + endpoint.decode())
-    css = (SOURCE / 'html_compressed/HTTP_HEAD_STYLE_GW03.h').read_text(encoding='utf-8')
-    payload = bytes.fromhex(''.join(re.findall(r'\\x([0-9a-fA-F]{2})', css)))
-    require(payload and payload in data, '网页资源与本次构建不一致')
+    headers = sorted((SOURCE / 'html_uncompressed').glob('HTTP_HEAD_STYLE_GW03*.h'))
+    require(len(headers) >= 11, '网关样式分块缺失')
+    for header in headers:
+        css = (SOURCE / 'html_compressed' / header.name).read_text(encoding='utf-8')
+        digest = sha256(header.read_text(encoding='utf-8').encode()).hexdigest()
+        require(digest in css, f'请重新压缩 {header.name}')
+        payload = bytes.fromhex(''.join(re.findall(r'\\x([0-9a-fA-F]{2})', css)))
+        require(payload and payload in data, f'固件缺少样式 {header.name}')
+
 
 
 def main():
     release, suffix = version()
     data, limit = BIN.read_bytes(), app_limit()
     validate(data, suffix, limit)
+    require(b'web_r11' not in data, '包含本机管理密码的专用包不得放入发布目录')
     folder = ROOT / '发布' / release
     dest = folder / f'{TARGET}-{release}.bin'
     require(not dest.exists() or dest.read_bytes() == data, '同名发布已存在且内容不同，请先递增修订号')

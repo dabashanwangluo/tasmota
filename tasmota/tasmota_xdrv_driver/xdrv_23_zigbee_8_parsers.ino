@@ -814,6 +814,9 @@ int32_t Z_ReceiveSimpleDesc(int32_t res, const SBuffer &buf) {
 //
 // Same works for both ZNP and EZSP
 int32_t Z_ReceiveIEEEAddr(int32_t res, const SBuffer &buf) {
+#if defined(FIRMWARE_ZB_GW03) && defined(USE_ZIGBEE_EZSP)
+  if (buf.len() < 13) { return -1; }
+#endif
 #ifdef USE_ZIGBEE_ZNP
   uint8_t           status = buf.get8(2);
   Z_IEEEAddress     ieeeAddr = buf.get64(3);
@@ -830,6 +833,17 @@ int32_t Z_ReceiveIEEEAddr(int32_t res, const SBuffer &buf) {
 #endif // USE_ZIGBEE_EZSP
 
   if (0 == status) {    // SUCCESS
+#if defined(FIRMWARE_ZB_GW03) && defined(USE_ZIGBEE_EZSP)
+    // EZ_IncomingMessage appends the sender after the ZDO payload. Do not let an
+    // old or mismatched reply override a newer announcement or a reused address.
+    if (buf.get16(buf.len() - 2) != nwkAddr || !nwkAddr || nwkAddr >= 0xFFF8 ||
+        !ieeeAddr || ieeeAddr == UINT64_MAX || ieeeAddr == localIEEEAddr) { return -1; }
+    const Z_Device & current = zigbee_devices.findShortAddr(nwkAddr);
+    if (current.validLongaddr() && current.longaddr != ieeeAddr) { return -1; }
+    const Z_Device & previous = zigbee_devices.findLongAddr(ieeeAddr);
+    if (previous.valid() && previous.shortaddr != nwkAddr && previous.gw03_heard &&
+        (!current.valid() || int32_t(previous.gw03_activity - current.gw03_probe) >= 0)) { return -1; }
+#endif
     zigbee_devices.updateDevice(nwkAddr, ieeeAddr);
     zigbee_devices.deviceWasReached(nwkAddr);
     // Ping response
@@ -936,6 +950,9 @@ int32_t ZNP_ReceiveStateChange(int32_t res, const SBuffer &buf) {
 // Send back Active Ep Req message
 //
 int32_t Z_ReceiveEndDeviceAnnonce(int32_t res, const SBuffer &buf) {
+#if defined(FIRMWARE_ZB_GW03) && defined(USE_ZIGBEE_EZSP)
+  if (buf.len() < 13) { return -1; }
+#endif
 #ifdef USE_ZIGBEE_ZNP
   // Z_ShortAddress    srcAddr = buf.get16(2);
   Z_ShortAddress    nwkAddr = buf.get16(4);
@@ -949,6 +966,10 @@ int32_t Z_ReceiveEndDeviceAnnonce(int32_t res, const SBuffer &buf) {
   uint8_t           capabilities = buf.get8(10);
 #endif
 
+#if defined(FIRMWARE_ZB_GW03) && defined(USE_ZIGBEE_EZSP)
+  if (!nwkAddr || nwkAddr >= 0xFFF8 || !ieeeAddr ||
+      ieeeAddr == UINT64_MAX || ieeeAddr == localIEEEAddr) { return -1; }
+#endif
   // record if we already knew the ieeeAddr for this device
   // this will influence the decision whether we do auto-binding or not
   const Z_Device & device_before = zigbee_devices.findShortAddr(nwkAddr);
@@ -1644,6 +1665,9 @@ void Z_AutoConfigReportingForCluster(uint16_t shortaddr, uint16_t groupaddr, uin
 //
 #ifdef USE_ZIGBEE_EZSP
 int32_t EZ_ReceiveTCJoinHandler(int32_t res, const SBuffer &buf) {
+#if defined(FIRMWARE_ZB_GW03) && defined(USE_ZIGBEE_EZSP)
+  if (buf.len() < 16) { return -1; }
+#endif
   uint16_t      srcAddr = buf.get16(2);
   uint64_t      ieeeAddr = buf.get64(4);
   uint8_t       status = buf.get8(12);
@@ -1651,7 +1675,13 @@ int32_t EZ_ReceiveTCJoinHandler(int32_t res, const SBuffer &buf) {
   uint16_t      parentNw = buf.get16(14);
 
   if (EMBER_DEVICE_LEFT != status) {    // ignore message if the device is leaving
+#ifdef FIRMWARE_ZB_GW03
+    if (!srcAddr || srcAddr >= 0xFFF8 || !ieeeAddr ||
+        ieeeAddr == UINT64_MAX || ieeeAddr == localIEEEAddr) { return -1; }
+    zigbee_devices.updateDevice(srcAddr, ieeeAddr).setLastSeenNow();
+#else
     zigbee_devices.updateDevice(srcAddr, ieeeAddr);
+#endif
 
     Response_P(PSTR("{\"" D_JSON_ZIGBEE_STATE "\":{"
                     "\"Status\":%d,\"IEEEAddr\":\"0x%_X\",\"ShortAddr\":\"0x%04X\""
@@ -1880,6 +1910,9 @@ void EZ_SendZDO(uint16_t shortaddr, uint16_t cmd, const unsigned char *payload, 
 \*********************************************************************************************/
 
 int32_t EZ_IncomingMessage(int32_t res, const SBuffer &buf) {
+#if defined(FIRMWARE_ZB_GW03) && defined(USE_ZIGBEE_EZSP)
+  if (buf.len() < 21) { return -1; }
+#endif
   uint8_t         msgtype = buf.get8(2);      // see EZSP_EmberIncomingMessageType
   bool            wasbroadcast = (msgtype >= EMBER_INCOMING_MULTICAST) && (msgtype <= EMBER_INCOMING_BROADCAST_LOOPBACK);
   uint16_t        profileid = buf.get16(3);   // HA = 0x0104, ZDO = 0x0000
@@ -1901,7 +1934,14 @@ int32_t EZ_IncomingMessage(int32_t res, const SBuffer &buf) {
   if ((0x0000 == profileid) && (0x00 == srcendpoint))  {
     // ZDO request
     // Report LQI
+#ifdef FIRMWARE_ZB_GW03
+    if (srcaddr >= 0xFFF8 || !buf.get8(20) || buf.len() < size_t(21 + buf.get8(20))) { return -1; }
+    // An address response or announcement carries both identifiers. Confirm them
+    // before creating a new record or marking an existing short address as heard.
+    if (srcaddr != localShortAddr && clusterid != ZDO_Device_annce && clusterid != ZDO_IEEE_addr_rsp) {
+#else
     if (srcaddr != localShortAddr) {
+#endif
       Z_Device & device = zigbee_devices.getShortAddr(srcaddr);
       device.setLQI(linkquality);
       device.setLastSeenNow();
@@ -2217,8 +2257,13 @@ int32_t Z_Query_Bulbs(uint8_t value) {
   if (!Settings->flag5.zb_disable_autoquery) {
     // Scan all devices and send deferred requests to know the state of bulbs
     uint32_t wait_ms = 1000;                  // start with 1.0 s delay
+#ifdef FIRMWARE_ZB_GW03
+    for (const auto & device : zigbee_devices.getDevices()) {
+      if (!device.valid()) { continue; }
+#else
     for (uint32_t i = 0; i < zigbee_devices.devicesSize(); i++) {
       const Z_Device &device = zigbee_devices.devicesAt(i);
+#endif
       Z_Query_Bulb(device.shortaddr, 0xFF, wait_ms);   // 0xFF means all endpoints
     }
   }

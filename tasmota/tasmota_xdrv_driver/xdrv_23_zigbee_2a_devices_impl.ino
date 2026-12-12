@@ -41,17 +41,22 @@ Z_Device & Z_Devices::createDeviceEntry(uint16_t shortaddr, uint64_t longaddr) {
   Z_Device & device = _devices.addToLast();
   device.shortaddr = shortaddr;
   device.longaddr = longaddr;
+#ifdef FIRMWARE_ZB_GW03
+  device.gw03_activity = device.gw03_probe = TasmotaGlobal.uptime;
+#endif
 
   dirty();
   return device;
 }
 
+#ifndef FIRMWARE_ZB_GW03
 void Z_Devices::freeDeviceEntry(Z_Device *device) {
   if (device->manufacturerId) { free(device->manufacturerId); }
   if (device->modelId) { free(device->modelId); }
   if (device->friendlyName) { free(device->friendlyName); }
   free(device);
 }
+#endif
 
 //
 // Scan all devices to find a corresponding shortaddr
@@ -62,12 +67,18 @@ void Z_Devices::freeDeviceEntry(Z_Device *device) {
 //    reference to device, or to device_unk if not found
 //    (use foundDevice() to check if found)
 Z_Device & Z_Devices::findShortAddr(uint16_t shortaddr) {
+#ifdef FIRMWARE_ZB_GW03
+  if (shortaddr == BAD_SHORTADDR) { return device_unk; }
+#endif
   for (auto & elem : _devices) {
     if (elem.shortaddr == shortaddr) { return elem; }
   }
   return device_unk;
 }
 const Z_Device & Z_Devices::findShortAddr(uint16_t shortaddr) const {
+#ifdef FIRMWARE_ZB_GW03
+  if (shortaddr == BAD_SHORTADDR) { return device_unk; }
+#endif
   for (const auto & elem : _devices) {
     if (elem.shortaddr == shortaddr) { return elem; }
   }
@@ -181,7 +192,11 @@ uint64_t Z_Devices::getDeviceLongAddr(uint16_t shortaddr) const {
 // We have a seen a shortaddr on the network, get the corresponding device object
 //
 Z_Device & Z_Devices::getShortAddr(uint16_t shortaddr) {
+#ifdef FIRMWARE_ZB_GW03
+  if (shortaddr >= 0xFFF8) { return device_unk; }
+#else
   if (BAD_SHORTADDR == shortaddr) { return device_unk; }   // this is not legal
+#endif
   Z_Device & device = findShortAddr(shortaddr);
   if (foundDevice(device)) {
     return device;
@@ -193,18 +208,62 @@ Z_Device & Z_Devices::getShortAddr(uint16_t shortaddr) {
 Z_Device & Z_Devices::getLongAddr(uint64_t longaddr) {
   if (!longaddr) { return device_unk; }
   Z_Device & device = findLongAddr(longaddr);
+#ifdef FIRMWARE_ZB_GW03
+  if (longaddr == UINT64_MAX) { return device_unk; }
+  if (&device != &device_unk) { return device; }
+  return createDeviceEntry(BAD_SHORTADDR, longaddr);
+#else
   if (foundDevice(device)) {
     return device;
   }
   return createDeviceEntry(0, longaddr);
+#endif
 }
+
+#ifdef FIRMWARE_ZB_GW03
+// A short address can be reassigned. Drop only work queued for its old owner.
+void Z_Devices::gw03CancelTimers(uint16_t shortaddr) {
+  for (auto & pending : _deferred) {
+    if (pending.shortaddr == shortaddr) { _deferred.remove(&pending); }
+  }
+}
+
+void Z_Devices::gw03Detach(Z_Device & device) {
+  if (!device.valid()) { return; }
+  gw03CancelTimers(device.shortaddr);
+  device.shortaddr = BAD_SHORTADDR;
+  device.attr_list.reset();
+  device.defer_last_message_sent = 0;
+  device.setReachable(false);
+}
+
+// Local forget only. A stale page must never forget the new owner of an address.
+bool Z_Devices::removeByIEEE(uint64_t ieee, uint16_t expected_shortaddr) {
+  if (!ieee || ieee == UINT64_MAX || ieee == localIEEEAddr ||
+      !expected_shortaddr || expected_shortaddr == localShortAddr || expected_shortaddr >= 0xFFF8) { return false; }
+  const Z_Device & device = findLongAddr(ieee);
+  if (device.shortaddr != expected_shortaddr || &findShortAddr(expected_shortaddr) != &device) { return false; }
+  return removeDevice(expected_shortaddr);
+}
+
+// A restart can precede the normal batched save. Flush only outstanding edits.
+void Z_Devices::gw03FlushPending(void) {
+  if (gw03_edit_pending) { saveZigbeeDevices(); }
+}
+#endif
 
 // Remove device from list, return true if it was known, false if it was not recorded
 bool Z_Devices::removeDevice(uint16_t shortaddr) {
   Z_Device & device = findShortAddr(shortaddr);
   if (foundDevice(device)) {
+#ifdef FIRMWARE_ZB_GW03
+    if (!_devices.remove(&device)) { return false; }
+    gw03CancelTimers(shortaddr);
+    gw03MarkPending();
+#else
     _devices.remove(&device);
     dirty();
+#endif
     return true;
   }
   return false;
@@ -219,6 +278,58 @@ Z_Device & Z_Devices::updateDevice(uint16_t shortaddr, uint64_t longaddr) {
   Z_Device * s_found = &findShortAddr(shortaddr); // is there already a shortaddr entry
   Z_Device * l_found = &findLongAddr(longaddr);      // is there already a longaddr entry
 
+#ifdef FIRMWARE_ZB_GW03
+  // An address-only observation (including ZbRestore without IEEEAddr) never erases an identity.
+  if (!longaddr || longaddr == UINT64_MAX) { return getShortAddr(shortaddr); }
+  if (shortaddr == BAD_SHORTADDR) { return getLongAddr(longaddr); }   // detached entry from storage
+  if (shortaddr >= 0xFFF8) { return device_unk; }
+  if (s_found == l_found && l_found != &device_unk) { return *l_found; }
+  if (s_found != &device_unk && s_found->validLongaddr()) {
+    // Another IEEE took over this address. Keep the previous device's names and configuration.
+    gw03Detach(*s_found);
+    s_found = &device_unk;
+  }
+  if (l_found == &device_unk) {
+    if (s_found == &device_unk) { return createDeviceEntry(shortaddr, longaddr); }
+    s_found->longaddr = longaddr;
+    dirty();
+    return *s_found;
+  }
+  gw03Detach(*l_found);
+  l_found->shortaddr = shortaddr;
+  if (s_found != &device_unk) {
+    // Early reports at the new address may precede its announcement. Keep their queue.
+    if (!l_found->friendlyName) { l_found->setFriendlyName(s_found->friendlyName); }
+    if (!l_found->modelId) { l_found->setModelId(s_found->modelId); }
+    if (!l_found->manufacturerId) { l_found->setManufId(s_found->manufacturerId); }
+    for (uint8_t ep : s_found->endpoints) {
+      if (!ep) { break; }
+      l_found->addEndpoint(ep);
+      if (!l_found->ep_names.getEPName(ep)) { l_found->setFriendlyEPName(ep, s_found->ep_names.getEPName(ep)); }
+    }
+    // The RTC may not have synchronized yet. Preserve the latest live observation
+    // independently of the wall-clock history when merging a provisional address.
+    if (s_found->gw03_heard && (!l_found->gw03_heard ||
+        int32_t(s_found->gw03_activity - l_found->gw03_activity) >= 0)) {
+      l_found->gw03_heard = true;
+      l_found->gw03_activity = s_found->gw03_activity;
+    }
+    if (s_found->last_seen >= l_found->last_seen) {
+      l_found->last_seen = s_found->last_seen;
+      if (s_found->validLqi()) { l_found->setLQI(s_found->lqi); }
+    }
+    if (s_found->validBatteryPercent() && s_found->batt_last_seen >= l_found->batt_last_seen) {
+      l_found->batt_percent = s_found->batt_percent;
+      l_found->batt_last_seen = s_found->batt_last_seen;
+    }
+    l_found->setReachable(s_found->getReachable());
+    l_found->attr_list.mergeList(s_found->attr_list);
+    l_found->defer_last_message_sent = s_found->defer_last_message_sent;
+    _devices.remove(s_found);
+  }
+  dirty();
+  return *l_found;
+#else
   if (foundDevice(*s_found) && foundDevice(*l_found)) {  // both shortaddr and longaddr are already registered
     if (s_found == l_found) {
     } else {                                        // they don't match
@@ -249,6 +360,7 @@ Z_Device & Z_Devices::updateDevice(uint16_t shortaddr, uint64_t longaddr) {
     return device_unk;
   }
   return device_unk;
+#endif
 }
 
 // Clear the router flag for each device, called at the beginning of ZbMap
@@ -327,6 +439,21 @@ void Z_Device::setStringAttribute(char*& attr, const char * str) {
   size_t str_len = strlen(str);
 
   if ((nullptr == attr) && (0 == str_len)) { return; } // if both empty, don't do anything
+#ifdef FIRMWARE_ZB_GW03
+  if (attr && !strcmp(attr, str)) { return; }
+  char *replacement = nullptr;
+  if (str_len) {
+    if (str_len > 31) { str_len = 31; }
+    replacement = (char*) malloc(str_len + 1);
+    if (!replacement) {
+      AddLog(LOG_LEVEL_ERROR, PSTR(D_LOG_ZIGBEE "No memory for device label"));
+      return;
+    }
+    strlcpy(replacement, str, str_len + 1);
+  }
+  free(attr);
+  attr = replacement;
+#else
   if (attr) {
     // we already have a value
     if (strcmp(attr, str) != 0) {
@@ -342,6 +469,7 @@ void Z_Device::setStringAttribute(char*& attr, const char * str) {
     attr = (char*) malloc(str_len + 1);
     strlcpy(attr, str, str_len + 1);
   }
+#endif
   zigbee_devices.dirty();
 }
 
@@ -376,6 +504,10 @@ void Z_EP_Name::setName(const char *new_name) {
 }
 
 void Z_Device::setLastSeenNow(void) {
+#ifdef FIRMWARE_ZB_GW03
+  gw03_activity = TasmotaGlobal.uptime;
+  gw03_heard = true;  // Also protect traffic received before NTP synchronized.
+#endif
   // Only update time if after 2020-01-01 0000.
   // Fixes issue where zigbee device pings before WiFi/NTP has set utc_time
   // to the correct time, and "last seen" calculations are based on the
@@ -390,6 +522,9 @@ void Z_Devices::deviceWasReached(uint16_t shortaddr) {
   Z_Device & device = findShortAddr(shortaddr);
   if (device.valid()) {
     device.setReachable(true);     // mark device as reachable
+#ifdef FIRMWARE_ZB_GW03
+    device.setLastSeenNow();
+#endif
   }
 }
 
@@ -523,6 +658,94 @@ void Z_Devices::queueTimer(uint16_t shortaddr, uint16_t groupaddr, uint32_t wait
   // for queueing we don't clear the backlog, so we force category to Z_CAT_ALWAYS
   setTimer(shortaddr, groupaddr, (device.defer_last_message_sent - now_millis), cluster, endpoint, Z_CAT_ALWAYS, value, func);
 }
+
+#ifdef FIRMWARE_ZB_GW03
+void Z_SendIEEEAddrReq(uint16_t shortaddr);
+
+// Ignore explicit manufacturer/model placeholders only. User-provided names are never placeholders.
+static bool Gw03MissingLabel(const char *value) {
+  if (!value) { return true; }
+  while (*value == ' ') { ++value; }
+  return !*value || !strcmp(value, "-") || !strcmp(value, "?") ||
+         !strcasecmp(value, "unknown") || !strcasecmp(value, "n/a") ||
+         !strcasecmp(value, "null") || !strcmp(value, "未知");
+}
+
+bool Z_Device::gw03Unconfigured(void) const {
+  return !longaddr && !isCoordinator() && shortaddr < 0xFFF8 && !isRouter() &&
+         !validFriendlyName() && !hidden && isAdvertizeAll() && ep_names.isEmpty() &&
+         data.isEmpty() && attr_list.isEmpty() && !validBatteryPercent() && !batt_last_seen &&
+         Gw03MissingLabel(manufacturerId) && Gw03MissingLabel(modelId);
+}
+
+// A bare address without even an endpoint or a previous radio observation.
+bool Z_Device::gw03EmptyRecord(void) const {
+  return !gw03_heard && !validLastSeen() && !validLqi() && !getReachable() &&
+         !countEndpoints() && gw03Unconfigured();
+}
+
+// Called once per second. At most one IEEE request per ten seconds for the whole
+// network, fewest attempts first. A pending command always takes precedence.
+void Z_Devices::gw03Maintenance(void) {
+  const uint32_t now = TasmotaGlobal.uptime;
+  if (!zigbee.active || zigbee.init_phase || zigbee.permit_end_time || zigbee.mapping_in_progress ||
+      !localIEEEAddr || localIEEEAddr == UINT64_MAX || localShortAddr != 0) {
+    gw03_ready_since = 0;
+    return;
+  }
+  if (!gw03_ready_since || now - gw03_last_scan > 30) { gw03_ready_since = now; }
+  if (now - gw03_last_scan < 10) { return; }
+  gw03_last_scan = now;
+  if (now - gw03_ready_since < 60) { return; }
+
+  constexpr uint32_t day = 86400;
+  constexpr uint32_t stale = 10 * day;
+  constexpr uint32_t waits[] = { 120, 300, 1800, day };
+  const bool sweep = now - gw03_ready_since >= 3600 && now - gw03_last_sweep >= 300;
+  if (sweep) { gw03_last_sweep = now; }
+  unsigned removed = 0;
+  Z_Device *probe = nullptr;
+  for (auto & d : _devices) {
+    if (d.longaddr || d.isCoordinator() || d.shortaddr >= 0xFFF8 || d.isGP() ||
+        !d.attr_list.isEmpty()) { continue; }
+
+    const uint32_t elapsed = now - d.gw03_probe;
+    const bool retry = elapsed >= waits[d.gw03_probes] &&
+        (d.gw03_probes < 3 || (d.gw03_heard && now - d.gw03_activity < elapsed));
+    if (retry) {
+      if (probe && probe->gw03_probes <= d.gw03_probes) { continue; }
+    } else {
+      if (!sweep || d.gw03_probes < 3 || elapsed < 300 || !d.gw03Unconfigured()) { continue; }
+      // Silence must cover ten days. A stored, entirely blank address that was
+      // never heard may expire after one hour of continuous coordinator readiness.
+      if (d.validLastSeen() && (d.last_seen < START_VALID_TIME || Rtc.utc_time < d.last_seen ||
+          Rtc.utc_time - d.last_seen < stale)) { continue; }
+      if (!d.validLastSeen() && d.countEndpoints()) { continue; }
+      const bool historical = !d.gw03_heard && !d.getReachable() &&
+          (d.validLastSeen() || (d.gw03_restored && d.gw03EmptyRecord()));
+      if (now - d.gw03_activity < (historical ? 3600 : stale)) { continue; }
+    }
+
+    // Inspect deferred work only for plausible candidates, not for every record.
+    bool pending = false;
+    for (const auto & timer : _deferred) {
+      if (timer.shortaddr == d.shortaddr) { pending = true; break; }
+    }
+    if (pending) { continue; }
+    if (retry) { probe = &d; }
+    else if (_devices.remove(&d)) { ++removed; }  // iterator caches the successor
+  }
+  if (removed) {
+    AddLog(LOG_LEVEL_INFO, PSTR(D_LOG_ZIGBEE "Forgot %u unresolved records"), removed);
+    gw03MarkPending();  // one deferred write for this batch, no leave command
+  }
+  if (probe) {
+    if (probe->gw03_probes < 3) { ++probe->gw03_probes; }
+    probe->gw03_probe = now;
+    Z_SendIEEEAddrReq(probe->shortaddr);
+  }
+}
+#endif
 
 // Run timer at each tick
 void Z_Devices::runTimer(void) {
@@ -714,10 +937,21 @@ void Z_Devices::jsonPublishNow(uint16_t shortaddr, Z_attribute_list &attr_list) 
 }
 
 void Z_Devices::dirty(void) {
+#ifdef FIRMWARE_ZB_GW03
+  // Later edits share the first pending edit's deadline instead of postponing it.
+  if (gw03_edit_pending && _saveTimer) { return; }
+#endif
   _saveTimer = kZigbeeSaveDelaySeconds * 1000 + millis();
+#ifdef FIRMWARE_ZB_GW03
+  if (!_saveTimer) { _saveTimer = 1; }  // zero is the disabled sentinel
+#endif
 }
 void Z_Devices::clean(void) {
   _saveTimer = 0;
+#ifdef FIRMWARE_ZB_GW03
+  gw03_edit_pending = false;
+  gw03_save_failed = false;
+#endif
 }
 
 // Parse the command parameters for either:
@@ -923,6 +1157,9 @@ String Z_Devices::dumpDevice(uint32_t dump_mode, const Z_Device & device) const 
     if (dump_mode < 2) {
       // dump light mode for all devices
       for (const auto & device2 : _devices) {
+#ifdef FIRMWARE_ZB_GW03
+        if (!device2.valid()) { continue; }
+#endif
         Z_attribute_list attr_list;
         device2.jsonDumpSingleDevice(attr_list, dump_mode, true);
         json_arr.addStrRaw(attr_list.toString(true).c_str());

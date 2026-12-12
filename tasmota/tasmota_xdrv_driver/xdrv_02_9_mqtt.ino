@@ -2451,27 +2451,84 @@ const char HTTP_FORM_MQTT2[] PROGMEM =
   "<p><b>" D_FULL_TOPIC "</b> (%s)<br><input id='mf' placeholder=\"%s\" value=\"%s\"></p>";
 
 #ifdef ZB_GW03_UI
-// Offer the switch only for the previous factory layout. A normal upgrade
-// must not silently move deployed automations to another MQTT topic.
-static bool Gw03CanRenameTopics(void) {
-  if (strcmp(SettingsText(SET_MQTT_TOPIC), "tasmota_%06X") ||
-      strcmp(SettingsText(SET_MQTT_GRP_TOPIC), "tasmotas") ||
-      strcmp(SettingsText(SET_MQTT_FULLTOPIC), MQTT_FULLTOPIC)) { return false; }
-  for (uint32_t i = 0; i < MAX_GROUP_TOPICS - 1; i++) {
-    if (*SettingsText(SET_MQTT_GRP_TOPIC2 + i)) { return false; }
-  }
-  char topic[TOPSZ], client[TOPSZ];
-  Format(topic, MQTT_TOPIC, sizeof(topic));
-  Format(client, SettingsText(SET_MQTT_CLIENT), sizeof(client));
-  return strcmp(topic, client) != 0;
-}
+// A backup restored after the one-time migration can still contain the
+// original defaults. Offer a manual switch without changing them on GET.
+// Each action sends only its own fields. A missing argument in AddWebCommand
+// would otherwise reset that setting, including a previously saved topic.
+const char HTTP_GW03_BROKER[] PROGMEM =
+  "<header class=gw-title><a href='/cn'>设置</a><h1>MQTT 设置</h1><small class='%s'>%s</small></header>"
+  "<main class='gw-network gw-mqtt' onsubmit='return event.defaultPrevented||"
+  "Array.from(this.querySelectorAll(\"input\")).every(i=>i.form===event.target||"
+  "(i.type===\"checkbox\"?i.checked===i.defaultChecked:i.value===i.defaultValue))||"
+  "confirm(\"其他区域有未保存的修改，继续将放弃这些修改。确认重启？\")'>"
+  "<section class=gw-form><h2>服务器连接</h2>"
+  "<form method=post action='/mq' autocomplete=off><input type=hidden name=gwpart value=broker>"
+  "<div class=gw-pair><span><label for=mh>服务器地址</label>"
+  "<input id=mh name=mh placeholder='IP 地址或域名' value=\"%s\" autocapitalize=none spellcheck=false></span>"
+  "<span><label for=ml>端口</label><input id=ml name=ml type=number min=1 max=65535 required value='%d'></span></div>"
+#ifdef USE_MQTT_TLS
+  "<label><input id=b3 name=b3 type=checkbox%s>使用 TLS 加密连接</label>"
+#endif
+  "<label for=mc>客户端 ID</label><input id=mc name=mc placeholder='%s' value=\"%s\" autocapitalize=none spellcheck=false>"
+  "<div class='gw-pair gw-user'><span><label for=mu>用户名</label><input id=mu name=mu value=\"%s\" autocapitalize=none spellcheck=false></span>"
+  "<span><label for=mp>密码</label><span class=gw-pass><input id=mp name=mp type=password minlength=5 autocomplete=new-password value='" D_ASTERISK_PWD "'>"
+  "<button type=button onclick='sp(\"mp\");this.textContent=eb(\"mp\").type===\"text\"?\"隐藏\":\"显示\"'>显示</button></span></span></div>"
+  "<small>保留星号可沿用密码，删除全部字符会清空密码。</small>"
+  "<footer><button type=submit name=save value=1>保存连接并重启</button></footer></form></section>"
+  "<section class=gw-form><h2>消息主题</h2>";
 
 const char HTTP_GW03_RENAME[] PROGMEM =
-  "<fieldset><details><summary style='color:var(--c_btn);cursor:pointer'><b>切换到 dabashan 主题</b></summary>"
-  "<p>新设备主题为 <b>%s</b>，组主题为 <b>" MQTT_GRPTOPIC "</b>。默认主机名会随之更新。</p>"
-  "<p>请先同步调整接入平台的订阅与下发路径。切换后网关会重启，原主题将停止使用。</p>"
-  "<form method='post' action='/mq'><button type='submit' name='gwrename' value='1'>切换主题并重启</button></form>"
-  "</details></fieldset>";
+  "<label for=mt>推荐设备主题</label><input id=mt readonly value=\"%s\">"
+  "<dl><dt>切换后</dt><dd>%s</dd><dt>组主题</dt><dd>" MQTT_GRPTOPIC "</dd></dl>"
+  "<p class=gw-note>当前仍使用旧版默认主题。请确认平台已配置新主题的订阅与下发权限，再切换。默认主机名将随主题更新。</p>"
+  "<form method=post action='/mq' onsubmit='return confirm(\"切换后原主题将停用，网关会重启。确认已更新平台配置？\")'>"
+  "<footer><button type=submit name=gwrename value=1>切换主题并重启</button></footer></form>"
+  "<details><summary>查看当前主题与自定义设置</summary>";
+
+const char HTTP_GW03_TOPICS[] PROGMEM =
+  "<dl><dt>当前设备</dt><dd>%s</dd><dt>当前组 1</dt><dd>%s</dd></dl>"
+  "<form method=post action='/mq'><input type=hidden name=gwpart value=topics>"
+  "<label for=%s>设备主题</label><input id=%s name=mt required placeholder=\"%s\" value=\"%s\" autocapitalize=none spellcheck=false>"
+  "<small>%%06X 会自动替换为设备编号的后六位。</small>"
+  "<label for=mf>完整主题格式</label><input id=mf name=mf required placeholder=\"%s\" value=\"%s\" autocapitalize=none spellcheck=false>"
+  "<small>只修改设备主题和路径格式，保留现有组主题。</small>"
+  "<footer><button type=submit name=save value=1>保存主题并重启</button></footer></form>";
+
+static bool Gw03MqttPart(const char *part) {
+  return Webserver->hasArg(F("gwpart")) && Webserver->arg(F("gwpart")) == part;
+}
+
+static bool Gw03MqttFormReady(void) {
+  if (Webserver->method() != HTTP_POST || Webserver->hasArg(F("gwrename"))) { return false; }
+  if (Gw03MqttPart("broker")) {
+    return Webserver->hasArg(F("mh")) && Webserver->hasArg(F("ml")) && Webserver->hasArg(F("mc")) &&
+           Webserver->hasArg(F("mu")) && Webserver->hasArg(F("mp"));
+  }
+  return Gw03MqttPart("topics") && Webserver->hasArg(F("mt")) && Webserver->hasArg(F("mf")) &&
+         Webserver->arg(F("mt")).length() && Webserver->arg(F("mf")).length();
+}
+
+static void Gw03MqttPage(void) {
+  const bool connected = MqttIsConnected();
+  WSContentSend_P(HTTP_GW03_BROKER, connected ? "online" : "", connected ? "已连接" : "未连接",
+    SettingsTextEscaped(SET_MQTT_HOST).c_str(), Settings->mqtt_port,
+#ifdef USE_MQTT_TLS
+    Mqtt.mqtt_tls ? PSTR(" checked") : "",
+#endif
+    PSTR(MQTT_CLIENT_ID), SettingsTextEscaped(SET_MQTT_CLIENT).c_str(),
+    *SettingsText(SET_MQTT_USER) ? SettingsTextEscaped(SET_MQTT_USER).c_str() : "0");
+  const bool legacy = Gw03CanRenameTopics();
+  if (legacy) {
+    char topic[TOPSZ];
+    WSContentSend_P(HTTP_GW03_RENAME, PSTR(MQTT_TOPIC), Format(topic, MQTT_TOPIC, sizeof(topic)));
+  }
+  const char *id = legacy ? "gwcustom" : "mt";
+  WSContentSend_P(HTTP_GW03_TOPICS,
+    HtmlEscape(TasmotaGlobal.mqtt_topic).c_str(), SettingsTextEscaped(SET_MQTT_GRP_TOPIC).c_str(),
+    id, id, PSTR(MQTT_TOPIC), legacy ? "" : SettingsTextEscaped(SET_MQTT_TOPIC).c_str(),
+    PSTR(MQTT_FULLTOPIC), SettingsTextEscaped(SET_MQTT_FULLTOPIC).c_str());
+  WSContentSendRaw_P(legacy ? PSTR("</details></section></main>") : PSTR("</section></main>"));
+}
 #endif
 
 void HandleMqttConfiguration(void)
@@ -2482,29 +2539,29 @@ void HandleMqttConfiguration(void)
 
 #ifdef ZB_GW03_UI
   if (Webserver->method() == HTTP_POST && Webserver->hasArg(F("gwrename")) &&
-      Webserver->arg(F("gwrename")) == "1" && Gw03CanRenameTopics()) {
+      Webserver->arg(F("gwrename")) == "1" && !Webserver->hasArg(F("save")) &&
+      !Webserver->hasArg(F("gwpart")) && Gw03CanRenameTopics()) {
     // Reuse the normal topic handlers for the previous retained LWT and restart.
     char rename[] = D_CMND_BACKLOG "0 " D_CMND_TOPIC " 1;" D_CMND_GROUPTOPIC "1 1";
     ExecuteWebCommand(rename);
     WebRestart(1);
     return;
   }
-#endif
+  if (Webserver->hasArg(F("save")) && Gw03MqttFormReady()) {
+#else
   if (Webserver->hasArg(F("save"))) {
+#endif
     MqttSaveSettings();
     WebRestart(1);
     return;
   }
 
-  char str[TOPSZ];
-
   WSContentStart_P(PSTR(D_CONFIGURE_MQTT));
   WSContentSendStyle();
 #ifdef ZB_GW03_UI
-  if (Gw03CanRenameTopics()) {
-    WSContentSend_P(HTTP_GW03_RENAME, Format(str, MQTT_TOPIC, sizeof(str)));
-  }
-#endif
+  Gw03MqttPage();
+#else
+  char str[TOPSZ];
   WSContentSend_P(HTTP_FIELDSET_LEGEND, PSTR(D_MQTT_PARAMETERS));
   WSContentSend_P(HTTP_FORM_GET_ACTION, PSTR(WEB_HANDLE_MQTT));
   WSContentSend_P(HTTP_FORM_MQTT1,
@@ -2520,18 +2577,29 @@ void HandleMqttConfiguration(void)
     PSTR(MQTT_FULLTOPIC), PSTR(MQTT_FULLTOPIC), SettingsTextEscaped(SET_MQTT_FULLTOPIC).c_str());
   WSContentSend_P(HTTP_FORM_END);
   WSContentSpaceButton(BUTTON_CONFIGURATION);
+#endif  // ZB_GW03_UI
   WSContentStop();
 }
 
 void MqttSaveSettings(void) {
   String cmnd = F(D_CMND_BACKLOG "0 ");
+#ifdef ZB_GW03_UI
+  if (Gw03MqttPart("topics")) {
+    cmnd += AddWebCommand(PSTR(D_CMND_TOPIC), PSTR("mt"), PSTR("1"));
+    cmnd += AddWebCommand(PSTR(D_CMND_FULLTOPIC), PSTR("mf"), PSTR("1"));
+    ExecuteWebCommand((char*)cmnd.c_str());
+    return;
+  }
+#endif
   cmnd += AddWebCommand(PSTR(D_CMND_MQTTHOST), PSTR("mh"), PSTR("1"));
   cmnd += AddWebCommand(PSTR(D_CMND_MQTTPORT), PSTR("ml"), PSTR("1"));
   cmnd += AddWebCommand(PSTR(D_CMND_MQTTCLIENT), PSTR("mc"), PSTR("1"));
   cmnd += AddWebCommand(PSTR(D_CMND_MQTTUSER), PSTR("mu"), PSTR("1"));
   cmnd += AddWebCommand(PSTR(D_CMND_MQTTPASSWORD "2"), PSTR("mp"), PSTR("\""));
+#ifndef ZB_GW03_UI
   cmnd += AddWebCommand(PSTR(D_CMND_TOPIC), PSTR("mt"), PSTR("1"));
   cmnd += AddWebCommand(PSTR(D_CMND_FULLTOPIC), PSTR("mf"), PSTR("1"));
+#endif
 #ifdef USE_MQTT_TLS
   cmnd += F(";" D_CMND_SO "103 ");
   cmnd += Webserver->hasArg(F("b3"));  // SetOption103 - Enable MQTT TLS
